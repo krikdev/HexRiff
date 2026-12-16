@@ -1,0 +1,142 @@
+import {LibraryIndex, PlayMode} from '../types/music';
+
+const DB_NAME = 'folio_local_music_db';
+const DB_VERSION = 1;
+const STORE_LIBRARY = 'library';
+const STORE_HANDLES = 'handles';
+const STORE_PREFS = 'prefs';
+
+export interface UserPreferences {
+  theme: 'dark' | 'light';
+  playMode: PlayMode;
+  volume: number;
+  lastTrackId: string | null;
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_LIBRARY)) {
+        db.createObjectStore(STORE_LIBRARY);
+      }
+      if (!db.objectStoreNames.contains(STORE_HANDLES)) {
+        db.createObjectStore(STORE_HANDLES);
+      }
+      if (!db.objectStoreNames.contains(STORE_PREFS)) {
+        db.createObjectStore(STORE_PREFS);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet<T>(storeName: string, key: string): Promise<T | null> {
+  try {
+    const db = await openDb();
+    return await new Promise<T | null>((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const store = tx.objectStore(storeName);
+      const req = store.get(key);
+      req.onsuccess = () => resolve((req.result as T) ?? null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function idbSet<T>(storeName: string, key: string, value: T): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      const req = store.put(value, key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // Graceful no-op in restricted private browsing modes
+  }
+}
+
+async function idbDelete(storeName: string, key: string): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      const req = store.delete(key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadSavedLibrary(): Promise<LibraryIndex | null> {
+  return idbGet<LibraryIndex>(STORE_LIBRARY, 'main');
+}
+
+export async function saveLibraryToLocal(library: LibraryIndex): Promise<void> {
+  await idbSet(STORE_LIBRARY, 'main', library);
+}
+
+export async function clearSavedLibrary(): Promise<void> {
+  await idbDelete(STORE_LIBRARY, 'main');
+  await idbDelete(STORE_HANDLES, 'rootDirectory');
+}
+
+export async function saveRootDirectoryHandle(
+  handle: FileSystemDirectoryHandle | null
+): Promise<void> {
+  if (!handle) {
+    await idbDelete(STORE_HANDLES, 'rootDirectory');
+    return;
+  }
+  await idbSet(STORE_HANDLES, 'rootDirectory', handle);
+}
+
+export async function loadRootDirectoryHandle(): Promise<FileSystemDirectoryHandle | null> {
+  return idbGet<FileSystemDirectoryHandle>(STORE_HANDLES, 'rootDirectory');
+}
+
+export async function saveDirectoryHandlesMap(
+  handles: Record<string, FileSystemDirectoryHandle>
+): Promise<void> {
+  await idbSet(STORE_HANDLES, 'directoryHandlesMap', handles);
+}
+
+export async function loadDirectoryHandlesMap(): Promise<
+  Record<string, FileSystemDirectoryHandle>
+> {
+  const map = await idbGet<Record<string, FileSystemDirectoryHandle>>(
+    STORE_HANDLES,
+    'directoryHandlesMap'
+  );
+  if (map && typeof map === 'object') return map;
+  const legacy = await loadRootDirectoryHandle();
+  if (legacy) return {[legacy.name]: legacy};
+  return {};
+}
+
+export async function loadPreferences(): Promise<UserPreferences> {
+  const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
+  return {
+    theme: saved?.theme === 'light' ? 'light' : 'dark',
+    playMode:
+      saved?.playMode === 'shuffle' || saved?.playMode === 'repeat-one'
+        ? saved.playMode
+        : 'repeat-all',
+    volume: typeof saved?.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.85,
+    lastTrackId: typeof saved?.lastTrackId === 'string' ? saved.lastTrackId : null,
+  };
+}
+
+export async function savePreferences(prefs: UserPreferences): Promise<void> {
+  await idbSet(STORE_PREFS, 'user', prefs);
+}

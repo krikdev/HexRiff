@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="hexrif-bg" cx="50%" cy="35%" r="72%">
+      <stop offset="0%" stop-color="#1A1E29"/>
+      <stop offset="65%" stop-color="#0E1016"/>
+      <stop offset="100%" stop-color="#08090C"/>
+    </radialGradient>
+    <linearGradient id="hexrif-steel-rim" x1="80" y1="52" x2="432" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76839B"/>
+      <stop offset="32%" stop-color="#3E4658"/>
+      <stop offset="68%" stop-color="#232834"/>
+      <stop offset="100%" stop-color="#4B556B"/>
+    </linearGradient>
+    <linearGradient id="hexrif-steel-inner" x1="110" y1="88" x2="402" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141822"/>
+      <stop offset="100%" stop-color="#0A0C11"/>
+    </linearGradient>
+    <linearGradient id="hexrif-blade-light" x1="124" y1="178" x2="228" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="hexrif-blade-dark" x1="124" y1="256" x2="228" y2="334" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B6C0D2"/>
+      <stop offset="100%" stop-color="#7D889E"/>
+    </linearGradient>
+    <linearGradient id="hexrif-riff-bolt" x1="284" y1="124" x2="228" y2="388" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9B54"/>
+      <stop offset="45%" stop-color="#F25A34"/>
+      <stop offset="100%" stop-color="#CC3214"/>
+    </linearGradient>
+    <radialGradient id="hexrif-ember-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF5E36" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FF5E36" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="hexrif-chamber-clip">
+      <polygon points="256,88 401.5,172 401.5,340 256,424 110.5,340 110.5,172"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer industrial chassis tile -->
+  <rect width="512" height="512" rx="112" fill="url(#hexrif-bg)"/>
+  <rect x="4" y="4" width="504" height="504" rx="108" stroke="#282E3D" stroke-width="6"/>
+
+  <!-- Forged steel outer hexagon -->
+  <polygon
+    points="256,52 432.7,154 432.7,358 256,460 79.3,358 79.3,154"
+    fill="url(#hexrif-steel-rim)"
+  />
+  <!-- Machined chamfer step -->
+  <polygon
+    points="256,66 420.6,161 420.6,351 256,446 91.4,351 91.4,161"
+    fill="#191D28"
+    stroke="#59647A"
+    stroke-opacity="0.4"
+    stroke-width="2"
+  />
+  <!-- Recessed inner dark hex chamber -->
+  <polygon
+    points="256,88 401.5,172 401.5,340 256,424 110.5,340 110.5,172"
+    fill="url(#hexrif-steel-inner)"
+    stroke="#343B4D"
+    stroke-width="3"
+  />
+
+  <!-- Subtle industrial amp-grill horizontal grooves & ember underglow inside chamber -->
+  <g clip-path="url(#hexrif-chamber-clip)">
+    <g stroke="#222736" stroke-width="2" stroke-opacity="0.65">
+      <line x1="100" y1="120" x2="412" y2="120"/>
+      <line x1="100" y1="144" x2="412" y2="144"/>
+      <line x1="100" y1="168" x2="412" y2="168"/>
+      <line x1="100" y1="192" x2="412" y2="192"/>
+      <line x1="100" y1="216" x2="412" y2="216"/>
+      <line x1="100" y1="240" x2="412" y2="240"/>
+      <line x1="100" y1="264" x2="412" y2="264"/>
+      <line x1="100" y1="288" x2="412" y2="288"/>
+      <line x1="100" y1="312" x2="412" y2="312"/>
+      <line x1="100" y1="336" x2="412" y2="336"/>
+      <line x1="100" y1="360" x2="412" y2="360"/>
+      <line x1="100" y1="384" x2="412" y2="384"/>
+      <line x1="100" y1="408" x2="412" y2="408"/>
+    </g>
+    <circle cx="256" cy="256" r="118" fill="url(#hexrif-ember-glow)"/>
+  </g>
+
+  <!-- Industrial hex chassis rivets & molten apex notches -->
+  <g>
+    <circle cx="411" cy="166" r="6" fill="#0B0D12" stroke="#5A6478" stroke-width="2"/>
+    <circle cx="411" cy="346" r="6" fill="#0B0D12" stroke="#5A6478" stroke-width="2"/>
+    <circle cx="101" cy="346" r="6" fill="#0B0D12" stroke="#5A6478" stroke-width="2"/>
+    <circle cx="101" cy="166" r="6" fill="#0B0D12" stroke="#5A6478" stroke-width="2"/>
+    <polygon points="256,57 265,74 247,74" fill="#E85D3F"/>
+    <polygon points="256,455 265,438 247,438" fill="#E85D3F"/>
+  </g>
+
+  <!-- Left forged-steel code bracket blade "<" -->
+  <polygon points="124,256 196,178 228,178 162,256" fill="url(#hexrif-blade-light)"/>
+  <polygon points="124,256 162,256 228,334 196,334" fill="url(#hexrif-blade-dark)"/>
+
+  <!-- Right forged-steel code bracket blade ">" -->
+  <polygon points="388,256 316,178 284,178 350,256" fill="url(#hexrif-blade-light)"/>
+  <polygon points="388,256 350,256 284,334 316,334" fill="url(#hexrif-blade-dark)"/>
+
+  <!-- Center molten high-gain guitar riff lightning slash "/" -->
+  <polygon
+    points="284,124 204,262 254,262 228,388 308,250 258,250"
+    fill="url(#hexrif-riff-bolt)"
+  />
+  <!-- Crisp hot metallic edge highlight on the riff bolt -->
+  <polygon
+    points="284,124 204,262 221,262 276,154"
+    fill="#FFD2A6"
+    fill-opacity="0.55"
+  />
+</svg>

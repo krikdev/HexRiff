@@ -1,0 +1,848 @@
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  Folder,
+  FolderPlus,
+  FolderSync,
+  ListMusic,
+  Moon,
+  Plus,
+  RefreshCw,
+  Sun,
+  Upload,
+} from 'lucide-react';
+import {BrandIcon} from './components/BrandIcon';
+import {FolderTreeNav} from './components/FolderTreeNav';
+import {ImportConfirmModal} from './components/ImportConfirmModal';
+import {LyricsPanel} from './components/LyricsPanel';
+import {PlayerBar} from './components/PlayerBar';
+import {PlaylistModal} from './components/PlaylistModal';
+import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallButton';
+import {QueuePanel} from './components/QueuePanel';
+import {SyncLibraryPanel} from './components/SyncLibraryPanel';
+import {TrackListView} from './components/TrackListView';
+import {useMusicPlayer} from './hooks/useMusicPlayer';
+import {findFolderNode, supportsDirectoryPicker} from './utils/directoryScanner';
+
+type ActiveView =
+  | {type: 'folder'; path: string}
+  | {type: 'playlist'; id: string}
+  | {type: 'playlists-hub'}
+  | {type: 'sync'};
+
+export default function App() {
+  const player = useMusicPlayer();
+  const [activeView, setActiveView] = useState<ActiveView>({type: 'folder', path: ''});
+  const [desktopSideTab, setDesktopSideTab] = useState<'lyrics' | 'queue' | null>('lyrics');
+  const [playlistModalState, setPlaylistModalState] = useState<{
+    open: boolean;
+    mode: 'add-tracks' | 'create-only';
+    trackIds: string[];
+  }>({open: false, mode: 'create-only', trackIds: []});
+
+  // Resizable 3-column desktop widths (persisted locally)
+  const DEFAULT_LEFT_WIDTH = 264;
+  const DEFAULT_RIGHT_WIDTH = 340;
+  const [leftSidebarWidth, setLeftSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('folio_left_width'));
+      return Number.isFinite(saved) && saved >= 190 && saved <= 480 ? saved : DEFAULT_LEFT_WIDTH;
+    } catch {
+      return DEFAULT_LEFT_WIDTH;
+    }
+  });
+  const [rightSidebarWidth, setRightSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('folio_right_width'));
+      return Number.isFinite(saved) && saved >= 240 && saved <= 580 ? saved : DEFAULT_RIGHT_WIDTH;
+    } catch {
+      return DEFAULT_RIGHT_WIDTH;
+    }
+  });
+  const [resizingPane, setResizingPane] = useState<'left' | 'right' | null>(null);
+  const dragStartRef = useRef<{startX: number; startWidth: number}>({startX: 0, startWidth: 0});
+
+  useEffect(() => {
+    if (!resizingPane) return;
+    const prevCursor = document.body.style.cursor;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handleMove = (e: MouseEvent) => {
+      const minCenter = 320;
+      const totalWidth = window.innerWidth;
+      if (resizingPane === 'left') {
+        const rightOccupied = desktopSideTab ? rightSidebarWidth : 0;
+        const maxLeft = Math.min(480, Math.max(200, totalWidth - rightOccupied - minCenter));
+        const next = Math.max(
+          190,
+          Math.min(maxLeft, dragStartRef.current.startWidth + (e.clientX - dragStartRef.current.startX))
+        );
+        setLeftSidebarWidth(next);
+      } else {
+        const maxRight = Math.min(580, Math.max(240, totalWidth - leftSidebarWidth - minCenter));
+        const next = Math.max(
+          240,
+          Math.min(maxRight, dragStartRef.current.startWidth - (e.clientX - dragStartRef.current.startX))
+        );
+        setRightSidebarWidth(next);
+      }
+    };
+
+    const handleUp = () => {
+      setResizingPane(null);
+    };
+
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevSelect;
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleUp);
+    };
+  }, [resizingPane, desktopSideTab, leftSidebarWidth, rightSidebarWidth]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('folio_left_width', String(Math.round(leftSidebarWidth)));
+      window.localStorage.setItem('folio_right_width', String(Math.round(rightSidebarWidth)));
+    } catch {
+      // ignore storage errors
+    }
+  }, [leftSidebarWidth, rightSidebarWidth]);
+
+  // Hidden file inputs for macOS Safari, iframe preview & iPhone Safari compatibility
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const filesInputRef = useRef<HTMLInputElement | null>(null);
+  const relinkFolderInputRef = useRef<HTMLInputElement | null>(null);
+  const indexImportInputRef = useRef<HTMLInputElement | null>(null);
+
+  const canUseFsApi = supportsDirectoryPicker();
+
+  const currentFolderNode = useMemo(() => {
+    if (!player.folderTree) return null;
+    if (activeView.type !== 'folder') return player.folderTree;
+    return findFolderNode(player.folderTree, activeView.path) ?? player.folderTree;
+  }, [player.folderTree, activeView]);
+
+  const currentPlaylist = useMemo(() => {
+    if (!player.library || activeView.type !== 'playlist') return null;
+    return player.library.playlists.find((p) => p.id === activeView.id) ?? null;
+  }, [player.library, activeView]);
+
+  const handleTriggerPrimaryImport = () => {
+    if (canUseFsApi) {
+      void player.startDirectoryPickerImport(() => folderInputRef.current?.click());
+    } else {
+      folderInputRef.current?.click();
+    }
+  };
+
+  const handleTriggerRelink = () => {
+    if (player.savedDirHandle) {
+      void player.restoreSavedDirectoryAccess();
+    } else if (canUseFsApi) {
+      void player.relinkWithDirectoryPicker(() => relinkFolderInputRef.current?.click());
+    } else {
+      relinkFolderInputRef.current?.click();
+    }
+  };
+
+  const handleDeleteFolders = (folderPaths: string[]) => {
+    player.deleteFolders(folderPaths);
+    if (
+      activeView.type === 'folder' &&
+      activeView.path &&
+      folderPaths.some((fp) => activeView.path === fp || activeView.path.startsWith(`${fp}/`))
+    ) {
+      setActiveView({type: 'folder', path: ''});
+    }
+  };
+
+  const handleToggleDesktopSideTab = (tab: 'lyrics' | 'queue') => {
+    setDesktopSideTab((prev) => (prev === tab ? null : tab));
+  };
+
+  const needsReconnect =
+    Boolean(player.library) &&
+    player.library!.tracks.length > 0 &&
+    player.playableCount < player.library!.tracks.length;
+
+  return (
+    <div className="h-dvh flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] text-[#111318] dark:text-[#F3F4F6] overflow-hidden">
+      <OfflineIndicator />
+
+      {/* Hidden inputs for cross-platform local access */}
+      <input
+        ref={folderInputRef}
+        type="file"
+        webkitdirectory=""
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          player.startFileListImport(e.target.files, false);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={filesInputRef}
+        type="file"
+        multiple
+        accept="audio/*,.mp3,.flac,.wav,.m4a,.aac,.ogg,.opus,.lrc"
+        className="hidden"
+        onChange={(e) => {
+          player.startFileListImport(e.target.files, false);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={relinkFolderInputRef}
+        type="file"
+        webkitdirectory=""
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          player.startFileListImport(e.target.files, true);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={indexImportInputRef}
+        type="file"
+        accept=".xml,.json,application/xml,text/xml,application/json"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void player.importLibraryIndexFile(f);
+          e.target.value = '';
+        }}
+      />
+
+      {/* MOBILE TOP APP BAR (< lg, compact 52px) */}
+      <header className="lg:hidden flex items-center justify-between gap-4 px-4 h-[52px] border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#101218]/90 backdrop-blur-md shrink-0 z-20 pt-safe">
+        <button
+          type="button"
+          onClick={() => setActiveView({type: 'folder', path: ''})}
+          className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0"
+        >
+          <BrandIcon className="w-7 h-7" roundedClass="rounded-lg" />
+          <span>HexRiff</span>
+        </button>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <PWAInstallButton compact />
+          <button
+            type="button"
+            onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
+            aria-label={player.theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+          >
+            {player.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* MAIN STUDIO WORKSPACE */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* DESKTOP LEFT SIDEBAR (resizable) */}
+        <aside
+          style={{width: `${leftSidebarWidth}px`}}
+          className="hidden lg:flex flex-col bg-white dark:bg-[#101218] shrink-0"
+        >
+          {/* Sidebar Brand & Theme */}
+          <div className="flex items-center justify-between px-5 h-16 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveView({type: 'folder', path: ''})}
+              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0"
+            >
+              <BrandIcon className="w-8 h-8" roundedClass="rounded-lg" />
+              <span>HexRiff</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
+              aria-label={player.theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors"
+            >
+              {player.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {/* Primary Import Action */}
+          <div className="p-3.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleTriggerPrimaryImport}
+              className="w-full h-10 px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+            >
+              <FolderPlus className="w-4 h-4" />
+              <span>导入本地目录</span>
+            </button>
+          </div>
+
+          {/* Scrollable Directory Tree & Playlists */}
+          <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-6">
+            {/* Folder Tree Section */}
+            <div>
+              <div className="flex items-center justify-between px-2.5 pb-1.5">
+                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                  目录结构
+                </span>
+                {player.library && (
+                  <span className="text-xs font-mono-num text-neutral-400 dark:text-neutral-500">
+                    {player.library.tracks.length} 首
+                  </span>
+                )}
+              </div>
+
+              {player.folderTree ? (
+                <FolderTreeNav
+                  root={player.folderTree}
+                  selectedPath={activeView.type === 'folder' ? activeView.path : ''}
+                  isFolderViewActive={activeView.type === 'folder'}
+                  onSelectFolder={(path) => setActiveView({type: 'folder', path})}
+                  onDeleteFolders={handleDeleteFolders}
+                />
+              ) : (
+                <p className="px-2.5 py-2 text-xs text-neutral-400 dark:text-neutral-500">
+                  尚未导入本地目录
+                </p>
+              )}
+            </div>
+
+            {/* Playlists Section */}
+            <div>
+              <div className="flex items-center justify-between px-2.5 pb-1.5">
+                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                  我的歌单
+                </span>
+                {player.library && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlaylistModalState({open: true, mode: 'create-only', trackIds: []})
+                    }
+                    aria-label="新建歌单"
+                    className="w-6 h-6 rounded flex items-center justify-center text-neutral-400 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07]"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {player.library && player.library.playlists.length > 0 ? (
+                <div className="space-y-0.5">
+                  {player.library.playlists.map((pl) => {
+                    const isActive = activeView.type === 'playlist' && activeView.id === pl.id;
+                    return (
+                      <button
+                        key={pl.id}
+                        type="button"
+                        onClick={() => setActiveView({type: 'playlist', id: pl.id})}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left transition-colors min-h-[38px] ${
+                          isActive
+                            ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F] font-medium'
+                            : 'text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <ListMusic className="w-4 h-4 shrink-0 opacity-75" />
+                          <span className="text-sm truncate">{pl.name}</span>
+                        </span>
+                        <span className="text-xs font-mono-num text-neutral-400 shrink-0">
+                          {pl.trackIds.length}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="px-2.5 py-2 text-xs text-neutral-400 dark:text-neutral-500">
+                  {player.library ? '点击右上角「+」创建歌单' : '导入曲库后可创建歌单'}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Sidebar Footer: Sync & PWA Install */}
+          <div className="p-3 border-t border-black/[0.06] dark:border-white/[0.06] space-y-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveView({type: 'sync'})}
+              className={`w-full h-9 px-3 rounded-lg flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                activeView.type === 'sync'
+                  ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F]'
+                  : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <FolderSync className="w-4 h-4 shrink-0" />
+              <span>曲库索引与双端同步</span>
+            </button>
+            <div className="flex items-center">
+              <PWAInstallButton />
+            </div>
+          </div>
+        </aside>
+
+        {/* LEFT <-> CENTER DRAG RESIZE HANDLE */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="拖动调整左侧目录栏宽度（双击恢复默认）"
+          title="左右拖动调整宽度，双击恢复默认"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            dragStartRef.current = {startX: e.clientX, startWidth: leftSidebarWidth};
+            setResizingPane('left');
+          }}
+          onDoubleClick={() => setLeftSidebarWidth(DEFAULT_LEFT_WIDTH)}
+          className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none shrink-0"
+        >
+          <span
+            className={`w-[1px] h-full transition-colors ${
+              resizingPane === 'left'
+                ? 'w-[2px] bg-[#D94A2B] dark:bg-[#E85D3F]'
+                : 'bg-black/[0.08] dark:bg-white/[0.08] group-hover:w-[2px] group-hover:bg-[#D94A2B]/75 dark:group-hover:bg-[#E85D3F]/75'
+            }`}
+          />
+        </div>
+
+        {/* CENTER MAIN VIEWPORT */}
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-[#F7F7F8] dark:bg-[#0B0C0F]">
+          {/* Scanning / Tagging Progress Strip */}
+          {(player.isScanning || player.isEnrichingTags) && (
+            <div className="px-4 sm:px-6 py-2 bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 border-b border-[#D94A2B]/20 text-xs text-[#D94A2B] dark:text-[#E85D3F] flex items-center justify-between shrink-0">
+              <span>
+                {player.isScanning
+                  ? `正在扫描本地目录结构与音频文件…（已发现 ${player.scanProgress} 首）`
+                  : '正在后台读取音频内嵌封面与标签信息…'}
+              </span>
+            </div>
+          )}
+
+          {/* Reconnect Banner when local file handles are missing (e.g. after browser reload or XML/JSON sync) */}
+          {needsReconnect && activeView.type !== 'sync' && (
+            <div className="px-4 sm:px-6 py-2.5 bg-amber-500/10 border-b border-amber-500/20 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <span className="text-amber-800 dark:text-amber-300">
+                已加载本地索引（{player.playableCount}/{player.library!.tracks.length} 首已就绪）。
+                {player.savedDirHandle
+                  ? ` 点击恢复「${player.savedDirHandle.name}」读取权限即可播放。`
+                  : ' 请关联本地同步的音频目录以激活播放。'}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {player.savedDirHandle ? (
+                  <button
+                    type="button"
+                    onClick={() => void player.restoreSavedDirectoryAccess()}
+                    className="h-8 px-3 rounded-md bg-amber-600 text-white font-medium inline-flex items-center gap-1.5 hover:bg-amber-700 whitespace-nowrap"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>恢复目录授权</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleTriggerRelink}
+                    className="h-8 px-3 rounded-md bg-amber-600 text-white font-medium inline-flex items-center gap-1.5 hover:bg-amber-700 whitespace-nowrap"
+                  >
+                    <FolderSync className="w-3.5 h-3.5" />
+                    <span>关联本地音频</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Playback Error Strip with 1-click Relink Action */}
+          {player.playbackError && (
+            <div className="px-4 sm:px-6 py-2 bg-red-500/10 border-b border-red-500/20 text-xs text-red-600 dark:text-red-400 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <span>{player.playbackError}</span>
+              {needsReconnect && (
+                <button
+                  type="button"
+                  onClick={handleTriggerRelink}
+                  className="h-7 px-3 rounded-md bg-red-600 text-white font-medium inline-flex items-center gap-1.5 hover:bg-red-700 whitespace-nowrap shrink-0"
+                >
+                  <FolderSync className="w-3.5 h-3.5" />
+                  <span>{player.savedDirHandle ? '恢复目录授权' : '立即关联本地音频'}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* View Switcher */}
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            {activeView.type === 'sync' ? (
+              <div className="pb-32 lg:pb-8">
+                <SyncLibraryPanel
+                  library={player.library}
+                  playableCount={player.playableCount}
+                  hasSavedDirHandle={Boolean(player.savedDirHandle)}
+                  onExport={player.exportLibraryFile}
+                  onImportIndexFile={(f) => void player.importLibraryIndexFile(f)}
+                  onPickDirectory={() =>
+                    void player.startDirectoryPickerImport(() => folderInputRef.current?.click())
+                  }
+                  onPickFolderInput={() => folderInputRef.current?.click()}
+                  onPickFilesInput={() => filesInputRef.current?.click()}
+                  onRelinkDirectory={() =>
+                    void player.relinkWithDirectoryPicker(() =>
+                      relinkFolderInputRef.current?.click()
+                    )
+                  }
+                  onRelinkFilesInput={() => relinkFolderInputRef.current?.click()}
+                  onRestoreHandle={() => void player.restoreSavedDirectoryAccess()}
+                  onLoadDemo={player.startDemoImport}
+                  onResetLibrary={() => {
+                    void player.resetLibrary();
+                    setActiveView({type: 'folder', path: ''});
+                  }}
+                />
+              </div>
+            ) : !player.library ? (
+              /* Clean Zero-State Local Directory Onboarding */
+              <div className="h-full flex flex-col items-center justify-center px-6 py-12 text-center max-w-xl mx-auto pb-24">
+                <BrandIcon
+                  className="w-20 h-20 mb-6 shadow-xl"
+                  roundedClass="rounded-2xl"
+                />
+
+                <h1 className="text-2xl sm:text-3xl font-semibold text-[#111318] dark:text-white tracking-tight text-balance">
+                  按原有目录结构，聆听你的本地音乐
+                </h1>
+                <p className="mt-3 text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed max-w-md">
+                  选择本地音乐根目录，自由排除不需要的子目录或文件。仅保存轻量路径索引，原音频文件不移动、不复制，支持 MP3、FLAC、WAV、M4A 与同名 .lrc 同步歌词。
+                </p>
+
+                <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={handleTriggerPrimaryImport}
+                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+                  >
+                    <FolderPlus className="w-4 h-4" />
+                    <span>选择本地音乐目录</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => filesInputRef.current?.click()}
+                    className="w-full sm:w-auto h-11 px-5 rounded-xl border border-black/12 dark:border-white/12 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>从文件选取（iPhone）</span>
+                  </button>
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  <button
+                    type="button"
+                    onClick={() => indexImportInputRef.current?.click()}
+                    className="hover:text-[#111318] dark:hover:text-white underline underline-offset-4 transition-colors"
+                  >
+                    导入已同步的 XML / JSON 索引
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={player.startDemoImport}
+                    className="hover:text-[#111318] dark:hover:text-white underline underline-offset-4 transition-colors"
+                  >
+                    加载内置演示目录先体验
+                  </button>
+                </div>
+              </div>
+            ) : activeView.type === 'playlists-hub' ? (
+              /* Mobile Playlists Hub */
+              <div className="px-4 py-5 pb-36 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h1 className="text-xl font-semibold text-[#111318] dark:text-white">我的歌单</h1>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlaylistModalState({open: true, mode: 'create-only', trackIds: []})
+                    }
+                    className="h-9 px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>新建歌单</span>
+                  </button>
+                </div>
+
+                {player.library.playlists.length === 0 ? (
+                  <div className="py-16 text-center">
+                    <ListMusic className="w-8 h-8 mx-auto text-neutral-400 mb-3" />
+                    <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
+                      还没有创建任何歌单
+                    </p>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      新建歌单后，可在文件夹页面单选或批量将歌曲加入歌单。
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06] rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13151B]">
+                    {player.library.playlists.map((pl) => (
+                      <button
+                        key={pl.id}
+                        type="button"
+                        onClick={() => setActiveView({type: 'playlist', id: pl.id})}
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left min-h-[60px] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <ListMusic className="w-5 h-5 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#111318] dark:text-white truncate">
+                              {pl.name}
+                            </p>
+                            <p className="text-xs text-neutral-500 font-mono-num">
+                              {pl.trackIds.length} 首曲目
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Folder or Playlist TrackListView */
+              <TrackListView
+                viewKind={activeView.type === 'playlist' ? 'playlist' : 'folder'}
+                folderNode={currentFolderNode}
+                rootName={player.library.rootName}
+                playlist={currentPlaylist}
+                trackMap={player.trackMap}
+                currentTrackId={player.currentTrackId}
+                isPlaying={player.isPlaying}
+                isTrackPlayable={player.isTrackPlayable}
+                getTrackCoverUrl={player.getTrackCoverUrl}
+                onNavigateFolder={(path) => setActiveView({type: 'folder', path})}
+                onPlayTracks={player.playContextTracks}
+                onPlaySingleTrack={player.playSingleTrackAppend}
+                onEnqueueTracks={player.enqueueTracks}
+                onOpenAddToPlaylist={(trackIds) =>
+                  setPlaylistModalState({open: true, mode: 'add-tracks', trackIds})
+                }
+                onRenamePlaylist={player.renamePlaylist}
+                onDeletePlaylist={(id) => {
+                  player.deletePlaylist(id);
+                  setActiveView({type: 'folder', path: ''});
+                }}
+                onRemoveFromPlaylist={player.removeTrackFromPlaylist}
+                onRemoveManyFromPlaylist={player.removeManyFromPlaylist}
+                onDeleteTracks={player.deleteTracksFromLibrary}
+                onDeleteFolders={handleDeleteFolders}
+              />
+            )}
+          </div>
+        </main>
+
+        {/* CENTER <-> RIGHT DRAG RESIZE HANDLE + DESKTOP RIGHT SIDEBAR (resizable) */}
+        {desktopSideTab && (
+          <>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖动调整右侧歌词队列栏宽度（双击恢复默认）"
+              title="左右拖动调整宽度，双击恢复默认"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                dragStartRef.current = {startX: e.clientX, startWidth: rightSidebarWidth};
+                setResizingPane('right');
+              }}
+              onDoubleClick={() => setRightSidebarWidth(DEFAULT_RIGHT_WIDTH)}
+              className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none shrink-0"
+            >
+              <span
+                className={`w-[1px] h-full transition-colors ${
+                  resizingPane === 'right'
+                    ? 'w-[2px] bg-[#D94A2B] dark:bg-[#E85D3F]'
+                    : 'bg-black/[0.08] dark:bg-white/[0.08] group-hover:w-[2px] group-hover:bg-[#D94A2B]/75 dark:group-hover:bg-[#E85D3F]/75'
+                }`}
+              />
+            </div>
+
+            <aside
+              style={{width: `${rightSidebarWidth}px`}}
+              className="hidden lg:flex flex-col bg-white dark:bg-[#101218] shrink-0"
+            >
+            <div className="flex items-center gap-1 p-2.5 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
+              <button
+                type="button"
+                onClick={() => setDesktopSideTab('lyrics')}
+                className={`flex-1 h-9 rounded-lg text-xs font-medium transition-colors ${
+                  desktopSideTab === 'lyrics'
+                    ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#111318] dark:text-white'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111318] dark:hover:text-white'
+                }`}
+              >
+                同步歌词
+              </button>
+              <button
+                type="button"
+                onClick={() => setDesktopSideTab('queue')}
+                className={`flex-1 h-9 rounded-lg text-xs font-medium transition-colors ${
+                  desktopSideTab === 'queue'
+                    ? 'bg-black/[0.06] dark:bg-white/[0.08] text-[#111318] dark:text-white'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111318] dark:hover:text-white'
+                }`}
+              >
+                播放队列 ({player.activeOrderedQueue.length})
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {desktopSideTab === 'lyrics' ? (
+                <LyricsPanel
+                  track={player.currentTrack}
+                  parsedLyrics={player.parsedLyrics}
+                  currentTime={player.currentTime}
+                  onSeek={player.seekTo}
+                  onAttachLrc={(id, f) => void player.attachLyricFile(id, f)}
+                />
+              ) : (
+                <QueuePanel
+                  orderedTrackIds={player.activeOrderedQueue}
+                  trackMap={player.trackMap}
+                  currentTrackId={player.currentTrackId}
+                  isPlaying={player.isPlaying}
+                  sourceLabel={player.queueSourceLabel}
+                  onSelectTrack={(id) => void player.loadAndPlayTrack(id, true)}
+                  onRemoveTrack={player.removeFromQueue}
+                  onRemoveManyTracks={player.removeManyFromQueue}
+                  onClearQueue={player.clearQueue}
+                />
+              )}
+            </div>
+          </aside>
+          </>
+        )}
+      </div>
+
+      {/* DESKTOP & MOBILE PLAYER CONTROLS */}
+      <PlayerBar
+        currentTrack={player.currentTrack}
+        coverUrl={player.getTrackCoverUrl(player.currentTrack)}
+        isPlaying={player.isPlaying}
+        currentTime={player.currentTime}
+        duration={player.duration}
+        playMode={player.playMode}
+        volume={player.volume}
+        isMuted={player.isMuted}
+        parsedLyrics={player.parsedLyrics}
+        activeOrderedQueue={player.activeOrderedQueue}
+        trackMap={player.trackMap}
+        queueSourceLabel={player.queueSourceLabel}
+        desktopSideTab={desktopSideTab}
+        onToggleDesktopSideTab={handleToggleDesktopSideTab}
+        onTogglePlay={() => void player.togglePlayPause()}
+        onNext={() => player.playNext(false)}
+        onPrev={player.playPrev}
+        onSeek={player.seekTo}
+        onCyclePlayMode={player.cyclePlayMode}
+        onVolumeChange={player.updateVolume}
+        onToggleMute={player.toggleMute}
+        onAttachLrc={(id, f) => void player.attachLyricFile(id, f)}
+        onSelectQueueTrack={(id) => void player.loadAndPlayTrack(id, true)}
+        onRemoveQueueTrack={player.removeFromQueue}
+        onRemoveManyQueueTracks={player.removeManyFromQueue}
+        onClearQueue={player.clearQueue}
+        onAddCurrentToPlaylist={(trackId) =>
+          setPlaylistModalState({open: true, mode: 'add-tracks', trackIds: [trackId]})
+        }
+        onNotify={player.showToast}
+      />
+
+      {/* MOBILE BOTTOM TAB BAR (< lg, thumb-zone 56px + safe area) */}
+      <nav
+        aria-label="主导航"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#101218]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.08] pb-safe"
+      >
+        <div className="grid grid-cols-3 h-[54px] items-center">
+          <button
+            type="button"
+            onClick={() => setActiveView({type: 'folder', path: ''})}
+            className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
+              activeView.type === 'folder'
+                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                : 'text-neutral-500 dark:text-neutral-400'
+            }`}
+          >
+            <Folder className="w-5 h-5" />
+            <span className="text-[10px] font-medium mt-0.5">文件夹</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveView({type: 'playlists-hub'})}
+            className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
+              activeView.type === 'playlists-hub' || activeView.type === 'playlist'
+                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                : 'text-neutral-500 dark:text-neutral-400'
+            }`}
+          >
+            <ListMusic className="w-5 h-5" />
+            <span className="text-[10px] font-medium mt-0.5">歌单</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveView({type: 'sync'})}
+            className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
+              activeView.type === 'sync'
+                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                : 'text-neutral-500 dark:text-neutral-400'
+            }`}
+          >
+            <FolderSync className="w-5 h-5" />
+            <span className="text-[10px] font-medium mt-0.5">导入与同步</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* DIRECTORY IMPORT TREE CONFIRMATION MODAL */}
+      {player.pendingScan && (
+        <ImportConfirmModal
+          scanResult={player.pendingScan}
+          isAppending={Boolean(player.library && player.library.tracks.length > 0)}
+          duplicateReport={player.pendingDuplicateReport}
+          onRelinkDuplicatesOnly={player.relinkFromPendingScan}
+          onConfirm={(included, excluded) => {
+            player.confirmPendingImport(included, excluded);
+            if (!player.library) {
+              setActiveView({type: 'folder', path: ''});
+            }
+          }}
+          onCancel={player.cancelPendingImport}
+        />
+      )}
+
+      {/* PLAYLIST CREATE / ADD TRACKS MODAL */}
+      {playlistModalState.open && (
+        <PlaylistModal
+          playlists={player.library?.playlists ?? []}
+          trackIdsToAdd={playlistModalState.trackIds}
+          mode={playlistModalState.mode}
+          onAddToPlaylist={player.addTracksToPlaylist}
+          onCreatePlaylist={(name, ids) => {
+            player.createPlaylist(name, ids);
+          }}
+          onClose={() => setPlaylistModalState((s) => ({...s, open: false}))}
+        />
+      )}
+
+      {/* NON-INTRUSIVE TOAST FEEDBACK */}
+      {player.toast && (
+        <div
+          key={player.toast.id}
+          role="status"
+          className="fixed top-4 right-4 z-50 max-w-sm px-4 py-2.5 rounded-xl bg-[#181B24] text-white border border-white/12 shadow-2xl text-xs font-medium"
+        >
+          {player.toast.text}
+        </div>
+      )}
+    </div>
+  );
+}

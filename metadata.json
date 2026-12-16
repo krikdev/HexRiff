@@ -1,0 +1,6 @@
+{
+  "name": "HexRiff",
+  "description": "面向 macOS 与 iPhone 的本地目录结构音乐播放器，支持目录树排除导入、无复制路径索引、XML/JSON 跨端同步、歌单管理与同步滚动歌词。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
