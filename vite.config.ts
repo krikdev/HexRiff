@@ -16,14 +16,10 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        includeManifestIcons: false,
         includeAssets: [
-          'icon.svg',
           'favicon-32x32.png',
           'hexriff-icon.png',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
         ],
         manifest: {
           id: base,
@@ -57,8 +53,23 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
+          globIgnores: ['**/assets/aistudio/**', '**/src/assets/**'],
           runtimeCaching: [
+            {
+              urlPattern: /\.(?:png|jpe?g|webp)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hexriff-images-cache',
+                expiration: {
+                  maxEntries: 30,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -96,7 +107,7 @@ export default defineConfig(() => {
       }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // in production builds, and strips unused chat attachments from dist/.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -109,6 +120,10 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const distAiStudioAssets = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distAiStudioAssets)) {
+            fs.rmSync(distAiStudioAssets, {recursive: true, force: true});
           }
         },
       },

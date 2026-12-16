@@ -13,6 +13,9 @@ interface DemoTrackSpec {
   lrc: string;
 }
 
+const DEMO_COVER_NOCTURNE = `${import.meta.env.BASE_URL}src/assets/images/demo_cover_nocturne_1797358287455.jpg`;
+const DEMO_COVER_ACOUSTIC = `${import.meta.env.BASE_URL}src/assets/images/demo_cover_acoustic_1797358288019.jpg`;
+
 const DEMO_SPECS: DemoTrackSpec[] = [
   {
     relativePath: '华语/夜间独白/01 - 雨落长街.flac',
@@ -22,7 +25,7 @@ const DEMO_SPECS: DemoTrackSpec[] = [
     artist: '林屿',
     album: '夜间独白',
     format: 'FLAC',
-    coverUrl: '/src/assets/images/demo_cover_nocturne_1797358287455.jpg',
+    coverUrl: DEMO_COVER_NOCTURNE,
     chords: [
       [261.63, 329.63, 392.0, 493.88],
       [220.0, 261.63, 329.63, 392.0],
@@ -45,7 +48,7 @@ const DEMO_SPECS: DemoTrackSpec[] = [
     artist: '林屿',
     album: '夜间独白',
     format: 'M4A',
-    coverUrl: '/src/assets/images/demo_cover_nocturne_1797358287455.jpg',
+    coverUrl: DEMO_COVER_NOCTURNE,
     chords: [
       [293.66, 349.23, 440.0, 523.25],
       [196.0, 246.94, 293.66, 392.0],
@@ -67,7 +70,7 @@ const DEMO_SPECS: DemoTrackSpec[] = [
     artist: 'Sora Quartet',
     album: '午后木吉他',
     format: 'WAV',
-    coverUrl: '/src/assets/images/demo_cover_acoustic_1797358288019.jpg',
+    coverUrl: DEMO_COVER_ACOUSTIC,
     chords: [
       [329.63, 415.3, 493.88, 659.25],
       [246.94, 329.63, 369.99, 493.88],
@@ -92,7 +95,7 @@ const DEMO_SPECS: DemoTrackSpec[] = [
     artist: '本地录音',
     album: '待整理草稿',
     format: 'MP3',
-    coverUrl: '/src/assets/images/demo_cover_acoustic_1797358288019.jpg',
+    coverUrl: DEMO_COVER_ACOUSTIC,
     chords: [
       [220.0, 261.63, 329.63],
       [246.94, 293.66, 369.99],
