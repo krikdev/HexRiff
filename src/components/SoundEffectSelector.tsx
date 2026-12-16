@@ -1,7 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Check, SlidersHorizontal, X} from 'lucide-react';
-import {SoundEffectId} from '../types/music';
+import {Check, RotateCcw, SlidersHorizontal, X} from 'lucide-react';
+import {CustomEqSettings, SoundEffectId} from '../types/music';
 import {
+  DEFAULT_CUSTOM_EQ,
   EQ_BAND_LABELS,
   getSoundEffectPreset,
   SOUND_EFFECT_PRESETS,
@@ -9,19 +10,30 @@ import {
 
 interface SoundEffectSelectorProps {
   value: SoundEffectId;
+  customEq: CustomEqSettings;
   onChange: (id: SoundEffectId) => void;
+  onChangeCustomEq: (next: CustomEqSettings) => void;
   variant?: 'desktop' | 'mobile';
 }
 
 export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
   value,
+  customEq,
   onChange,
+  onChangeCustomEq,
   variant = 'desktop',
 }) => {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'presets' | 'custom'>(() =>
+    value === 'custom' ? 'custom' : 'presets'
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const activePreset = getSoundEffectPreset(value);
+  const activePreset = getSoundEffectPreset(value, customEq);
   const isActive = value !== 'flat';
+
+  useEffect(() => {
+    if (value === 'custom') setTab('custom');
+  }, [value]);
 
   useEffect(() => {
     if (!open) return;
@@ -40,6 +52,124 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
+
+  const handleBandChange = (bandIndex: number, dbValue: number) => {
+    const nextGains = [...customEq.gains] as [number, number, number, number, number, number];
+    nextGains[bandIndex] = dbValue;
+    onChangeCustomEq({...customEq, gains: nextGains});
+    if (value !== 'custom') {
+      onChange('custom');
+    }
+  };
+
+  const handleReverbChange = (wet: number) => {
+    onChangeCustomEq({...customEq, reverbWet: wet});
+    if (value !== 'custom') {
+      onChange('custom');
+    }
+  };
+
+  const handleCopyCurrentToCustom = () => {
+    const current = getSoundEffectPreset(value, customEq);
+    onChangeCustomEq({
+      gains: [...current.gains] as [number, number, number, number, number, number],
+      reverbWet: current.reverbWet,
+    });
+    onChange('custom');
+    setTab('custom');
+  };
+
+  const renderCustomSliders = () => (
+    <div className="mt-3 space-y-3">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-neutral-500 dark:text-neutral-400">
+          拖动滑块实时生效（-12dB ~ +12dB）
+        </span>
+        <div className="flex items-center gap-2">
+          {value !== 'custom' && value !== 'flat' && (
+            <button
+              type="button"
+              onClick={handleCopyCurrentToCustom}
+              className="text-[11px] font-medium text-[#D94A2B] dark:text-[#E85D3F] hover:underline whitespace-nowrap"
+            >
+              基于当前预设微调
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onChangeCustomEq({
+                gains: [...DEFAULT_CUSTOM_EQ.gains],
+                reverbWet: 0,
+              });
+              onChange('custom');
+            }}
+            className="inline-flex items-center gap-1 text-[11px] text-neutral-500 hover:text-[#111318] dark:hover:text-white whitespace-nowrap"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>归零</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 6-Band Interactive Sliders */}
+      <div className="space-y-2 rounded-xl bg-black/[0.025] dark:bg-[#0B0C0F] border border-black/[0.06] dark:border-white/[0.06] p-3">
+        {EQ_BAND_LABELS.map((label, idx) => {
+          const val = customEq.gains[idx];
+          return (
+            <div key={label} className="flex items-center gap-3">
+              <span className="w-11 text-[11px] font-mono-num text-neutral-500 dark:text-neutral-400 shrink-0">
+                {label}
+              </span>
+              <input
+                type="range"
+                min={-12}
+                max={12}
+                step={0.5}
+                value={val}
+                onChange={(e) => handleBandChange(idx, parseFloat(e.target.value))}
+                aria-label={`${label} 频段增益`}
+                className="flex-1 accent-[#D94A2B] dark:accent-[#E85D3F] h-1.5 cursor-pointer"
+              />
+              <span
+                className={`w-12 text-right text-[11px] font-mono-num shrink-0 ${
+                  val > 0
+                    ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                    : val < 0
+                    ? 'text-sky-600 dark:text-sky-400'
+                    : 'text-neutral-500 dark:text-neutral-400'
+                }`}
+              >
+                {val > 0 ? `+${val.toFixed(1)}` : val.toFixed(1)} dB
+              </span>
+            </div>
+          );
+        })}
+
+        {/* Spatial Reverb Mix */}
+        <div className="pt-2 mt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex items-center gap-3">
+          <span className="w-11 text-[11px] text-neutral-500 dark:text-neutral-400 shrink-0">
+            混响
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={0.55}
+            step={0.02}
+            value={customEq.reverbWet}
+            onChange={(e) => handleReverbChange(parseFloat(e.target.value))}
+            aria-label="空间混响比例"
+            className="flex-1 accent-[#D94A2B] dark:accent-[#E85D3F] h-1.5 cursor-pointer"
+          />
+          <span className="w-12 text-right text-[11px] font-mono-num text-neutral-600 dark:text-neutral-300 shrink-0">
+            {Math.round(customEq.reverbWet * 100)}%
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const presetItems = SOUND_EFFECT_PRESETS.filter((p) => p.id !== 'custom');
 
   if (variant === 'mobile') {
     return (
@@ -64,20 +194,20 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
             onClick={() => setOpen(false)}
           >
             <div
-              className="w-full max-w-lg rounded-t-2xl bg-white dark:bg-[#141720] border-t border-black/10 dark:border-white/10 p-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] shadow-2xl max-h-[82vh] flex flex-col"
+              className="w-full max-w-lg rounded-t-2xl bg-white dark:bg-[#141720] border-t border-black/10 dark:border-white/10 p-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] shadow-2xl max-h-[84vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
                 <div>
                   <h3 className="text-sm font-semibold text-[#111318] dark:text-white">
-                    音效与声场预设
+                    音效与均衡器
                   </h3>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                     当前：{activePreset.name}
                     {activePreset.reverbWet > 0 && (
                       <span className="font-mono-num">
                         {' '}
-                        · 空间混响 {Math.round(activePreset.reverbWet * 100)}%
+                        · 混响 {Math.round(activePreset.reverbWet * 100)}%
                       </span>
                     )}
                   </p>
@@ -92,42 +222,72 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                 </button>
               </div>
 
-              <div className="mt-3 overflow-y-auto grid grid-cols-2 gap-2">
-                {SOUND_EFFECT_PRESETS.map((preset) => {
-                  const selected = preset.id === value;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        onChange(preset.id);
-                      }}
-                      className={`text-left p-3 rounded-xl border transition-colors min-h-[68px] ${
-                        selected
-                          ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
-                          : 'border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] hover:border-black/20 dark:hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span
-                          className={`text-sm font-semibold ${
+              {/* Tabs: 10 Presets / Custom 6-Band EQ */}
+              <div className="mt-3 flex items-center gap-1 p-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.06]">
+                <button
+                  type="button"
+                  onClick={() => setTab('presets')}
+                  className={`flex-1 h-8 rounded-md text-xs font-medium transition-colors ${
+                    tab === 'presets'
+                      ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                      : 'text-neutral-500 dark:text-neutral-400'
+                  }`}
+                >
+                  10 种音效预设
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('custom')}
+                  className={`flex-1 h-8 rounded-md text-xs font-medium transition-colors ${
+                    tab === 'custom'
+                      ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                      : 'text-neutral-500 dark:text-neutral-400'
+                  }`}
+                >
+                  自定义 6 段 EQ
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto">
+                {tab === 'presets' ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {presetItems.map((preset) => {
+                      const selected = preset.id === value;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => onChange(preset.id)}
+                          className={`text-left p-3 rounded-xl border transition-colors min-h-[68px] ${
                             selected
-                              ? 'text-[#D94A2B] dark:text-[#E85D3F]'
-                              : 'text-[#111318] dark:text-white'
+                              ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
+                              : 'border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] hover:border-black/20 dark:hover:border-white/20'
                           }`}
                         >
-                          {preset.name}
-                        </span>
-                        {selected && (
-                          <Check className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
-                        )}
-                      </div>
-                      <p className="mt-1 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400 line-clamp-2">
-                        {preset.description}
-                      </p>
-                    </button>
-                  );
-                })}
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span
+                              className={`text-sm font-semibold ${
+                                selected
+                                  ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                                  : 'text-[#111318] dark:text-white'
+                              }`}
+                            >
+                              {preset.name}
+                            </span>
+                            {selected && (
+                              <Check className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400 line-clamp-2">
+                            {preset.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  renderCustomSliders()
+                )}
               </div>
             </div>
           </div>
@@ -141,7 +301,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        title={`当前音效：${activePreset.name}（点击切换 10 种实时音效）`}
+        title={`当前音效：${activePreset.name}（点击切换 10 种预设或自定义 6 段 EQ）`}
         aria-label={`音效设置：${activePreset.name}`}
         aria-expanded={open}
         className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
@@ -157,14 +317,13 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
       {open && (
         <div
           role="dialog"
-          aria-label="音效选择器"
-          className="absolute bottom-[calc(100%+12px)] right-0 z-50 w-[396px] rounded-2xl bg-white dark:bg-[#141720] border border-black/10 dark:border-white/12 shadow-2xl p-4"
+          aria-label="音效与均衡器"
+          className="absolute bottom-[calc(100%+12px)] right-0 z-50 w-[408px] rounded-2xl bg-white dark:bg-[#141720] border border-black/10 dark:border-white/12 shadow-2xl p-4"
         >
-          {/* Header + live 6-band EQ spectrum visual */}
           <div className="flex items-start justify-between gap-2 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
             <div>
               <h3 className="text-sm font-semibold text-[#111318] dark:text-white">
-                音效与声场引擎
+                音效与 6 段均衡引擎
               </h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
                 {activePreset.name}
@@ -192,16 +351,18 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                   : '纯净直通声场'}
               </span>
             </div>
-            <div className="grid grid-cols-6 gap-2 items-end h-12">
+            <div className="grid grid-cols-6 gap-2 items-end h-11">
               {activePreset.gains.map((db, idx) => {
-                // Map -6dB..+9dB to 16%..100% bar height
-                const pct = Math.max(14, Math.min(100, ((db + 5) / 14) * 100));
+                const pct = Math.max(12, Math.min(100, ((db + 12) / 24) * 100));
                 const positive = db > 0;
                 return (
-                  <div key={EQ_BAND_LABELS[idx]} className="flex flex-col items-center gap-1 h-full justify-end">
+                  <div
+                    key={EQ_BAND_LABELS[idx]}
+                    className="flex flex-col items-center gap-1 h-full justify-end"
+                  >
                     <div className="w-full flex-1 flex items-end justify-center">
                       <div
-                        className={`w-2.5 rounded-sm transition-all duration-300 ${
+                        className={`w-2.5 rounded-sm transition-all duration-200 ${
                           db === 0
                             ? 'bg-neutral-400/45 dark:bg-neutral-600'
                             : positive
@@ -221,42 +382,71 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
             </div>
           </div>
 
-          {/* 10 Presets Grid */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 max-h-[296px] overflow-y-auto pr-0.5">
-            {SOUND_EFFECT_PRESETS.map((preset) => {
-              const selected = preset.id === value;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onChange(preset.id)}
-                  className={`text-left px-2.5 py-2 rounded-xl border transition-colors ${
-                    selected
-                      ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
-                      : 'border-black/[0.07] dark:border-white/[0.07] bg-black/[0.015] dark:bg-white/[0.025] hover:border-black/20 dark:hover:border-white/20'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-xs font-semibold truncate ${
-                        selected
-                          ? 'text-[#D94A2B] dark:text-[#E85D3F]'
-                          : 'text-[#111318] dark:text-neutral-100'
-                      }`}
-                    >
-                      {preset.name}
-                    </span>
-                    {selected && (
-                      <Check className="w-3.5 h-3.5 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                    {preset.description}
-                  </p>
-                </button>
-              );
-            })}
+          {/* Tabs */}
+          <div className="mt-3 flex items-center gap-1 p-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => setTab('presets')}
+              className={`flex-1 h-7 rounded-md text-xs font-medium transition-colors ${
+                tab === 'presets'
+                  ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                  : 'text-neutral-500 dark:text-neutral-400'
+              }`}
+            >
+              10 种预设
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('custom')}
+              className={`flex-1 h-7 rounded-md text-xs font-medium transition-colors ${
+                tab === 'custom'
+                  ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                  : 'text-neutral-500 dark:text-neutral-400'
+              }`}
+            >
+              自定义 6 段滑块
+            </button>
           </div>
+
+          {tab === 'presets' ? (
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
+              {presetItems.map((preset) => {
+                const selected = preset.id === value;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onChange(preset.id)}
+                    className={`text-left px-2.5 py-2 rounded-xl border transition-colors ${
+                      selected
+                        ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
+                        : 'border-black/[0.07] dark:border-white/[0.07] bg-black/[0.015] dark:bg-white/[0.025] hover:border-black/20 dark:hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`text-xs font-semibold truncate ${
+                          selected
+                            ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                            : 'text-[#111318] dark:text-neutral-100'
+                        }`}
+                      >
+                        {preset.name}
+                      </span>
+                      {selected && (
+                        <Check className="w-3.5 h-3.5 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                      {preset.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            renderCustomSliders()
+          )}
         </div>
       )}
     </div>

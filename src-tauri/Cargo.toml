@@ -1,0 +1,19 @@
+[package]
+name = "hexriff"
+version = "1.0.0"
+description = "HexRiff — 本地目录结构音乐播放器（macOS 原生桌面版）"
+authors = ["HexRiff"]
+edition = "2021"
+
+[lib]
+name = "hexriff_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+walkdir = "2"

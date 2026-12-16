@@ -1,15 +1,15 @@
 # HexRiff 遗留任务、优化路线与风险清单
 
-本文档记录当前版本（`v0.8.1`）中尚未完成的工程债、后续值得加强的产品体验，以及基于 Web / PWA 架构必须正视的平台限制与风险。
+本文档记录当前版本（`v1.0.0`）中尚未完成的工程债、已完成的功能里程碑，以及基于 Web / PWA 架构必须正视的平台限制与风险。
 
 ---
 
 ## 1. 已知代码债与待修细节（P0 / 建议优先处理）
 
 - [x] **补全重置曲库时的句柄清理**：已于 `v0.9.0` 在 `clearSavedLibrary()` 中同步清理 `directoryHandlesMap`。
-- [ ] **XML 导出持久化 `folderPaths`**：目前 JSON 序列化已包含 `folderPaths`（用于保留删除曲目后的空目录），但 `src/utils/librarySerializer.ts` 的 `serializeLibraryToXml` / `parseLibraryXml` 尚未读写 `<FolderPaths>` 节点，跨端使用 XML 同步时纯空目录无法还原。
+- [x] **XML 导出持久化 `folderPaths`**：已于 `v1.0.0` 在 `src/utils/librarySerializer.ts` 补全 `<FolderPaths>` 与 `lyricOffset` 的完整读写。
 - [x] **清理 `package.json` 模板残留**：已于 `v0.8.2` 更新 `name` 为 `"hexriff"` 并移除未使用的模板依赖（含冲突的 `esbuild@^0.25.0`）。
-- [ ] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）**：当前单文件超过 1700 行，耦合了音频播放引擎、队列洗牌、多目录扫描/重连、歌单管理、XML/JSON 同步与 Toast 通知。建议拆分为 `useAudioEngine`、`useLibraryStore`、`usePlaybackQueue`、`useLibrarySync` 等独立子 Hook 以提升可维护性。
+- [ ] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）**：当前单文件较长，耦合了音频播放引擎、队列洗牌、多目录扫描/重连、歌单管理、XML/JSON 同步与 Toast 通知。建议后续拆分为 `useAudioEngine`、`useLibraryStore`、`usePlaybackQueue`、`useLibrarySync` 等独立子 Hook 以提升可维护性。
 - [ ] **补齐自动化单元测试**：引入 Vitest，为纯逻辑核心模块（`lrcParser.ts`、`duplicateDetector.ts`、`librarySerializer.ts`、`directoryScanner.ts` 树构建与空目录保留、`audioMetadata.ts` 二进制解析）补充回归测试，防止后续迭代破坏路径去重与旧版索引兼容。
 
 ---
@@ -17,19 +17,19 @@
 ## 2. 产品体验增强路线（P1 / P2）
 
 ### 播放与听感体验
-- [ ] **桌面端全局快捷键**：支持空格播放/暂停、`←/→` 快退/快进、`Cmd/Ctrl + ←/→` 上下曲、`↑/↓` 调音量、`M` 静音（需自动忽略输入框聚焦态）。
-- [ ] **歌词时间轴偏移微调（Offset）**：为存在轻微音画不同步的 `.lrc` 文件提供单曲级 `±0.5s` / `±0.2s` 偏移调节并随索引保存。
-- [ ] **播放队列拖拽排序**：支持在桌面/移动端队列面板中拖拽调整待播顺序与「下一首播放（Play Next）」快捷插队。
-- [x] **Web Audio 均衡器与音效预设**：已于 `v0.9.0` 基于 `AudioContext` + 6 段 `BiquadFilterNode` + 立体声 `ConvolverNode` 混响实现 10 种实时音效（含重金属、工业金属、古典、音乐会、混响空间等）。
-- [ ] **双语歌词在底栏词与桌面歌词中的可选展示**：目前 `BottomLyricMarquee` 与 `FloatingLyricsOverlay` 展示主行 `line.texts[0]`，后续可增加开关决定是否附带翻译副行 `line.texts[1]`。
+- [x] **桌面端全局快捷键**：已于 `v1.0.0` 实现空格播放/暂停、`←/→` ±5 秒、`Cmd/Ctrl + ←/→` 上下曲、`↑/↓` 调音量、`M` 静音、`Cmd/Ctrl + K` 全局搜索（自动忽略输入框聚焦态）。
+- [x] **歌词时间轴偏移微调（Offset）**：已于 `v1.0.0` 实现单曲级 `±0.2s` 偏移调节与重置并持久化至索引。
+- [x] **播放队列拖拽排序**：已于 `v1.0.0` 实现队列拖拽重排与「下一首播放（Play Next）」快捷插队。
+- [x] **Web Audio 均衡器与音效预设**：已于 `v0.9.0` 实现 10 种实时预设，并于 `v1.0.0` 升级支持自定义 6 段 EQ 滑块与混响调节。
+- [x] **双语歌词在底栏词与桌面歌词中的可选展示**：已于 `v1.0.0` 新增双语译文开关，同步作用于全屏歌词、底栏词与桌面歌词。
 
 ### 曲库与大数据量性能
-- [ ] **超大曲库虚拟滚动（Virtualization）**：当单目录或总曲库达到 3,000–10,000+ 首时，为 `TrackListView` 和 `QueuePanel` 引入虚拟列表（如 `@tanstack/react-virtual`），避免 DOM 节点过多引起卡顿。
-- [ ] **全局跨目录搜索**：当前筛选仅限当前打开的目录/歌单内；可增加跨全曲库的快速检索（`Cmd/Ctrl + K`）按歌名、歌手、专辑、目录路径直达。
-- [ ] **增量目录刷新**：当用户在磁盘上往已导入目录新增或删改音频文件时，支持一键「重新扫描并差异更新」而不必手动重新导入。
+- [x] **超大曲库虚拟滚动（Virtualization）**：已于 `v1.0.0` 引入 `@tanstack/react-virtual` 覆盖 `TrackListView` 与 `QueuePanel`。
+- [x] **全局跨目录搜索**：已于 `v1.0.0` 实现 `Cmd/Ctrl + K` 全局秒搜弹窗（支持目录与曲目直达）。
+- [x] **增量目录刷新**：已于 `v1.0.0` 实现一键增量刷新已挂载目录，自动识别新增音频与新 `.lrc`。
 
-### 原生桌面能力演进（可选长期方向）
-- [ ] **Tauri / Electron 轻封装（macOS 原生版）**：若希望突破浏览器安全沙箱限制——实现**开机/刷新免重新点击授权**以及**真正的系统级无边框透明、鼠标穿透、跨应用置顶桌面歌词**——可基于现有 Vite 前端零改造套壳 Tauri（Rust 轻量封装）。
+### 原生桌面能力演进
+- [x] **Tauri v2 轻封装（macOS 原生版脚手架）**：已于 `v1.0.0` 建立 `src-tauri/` 工程与原生透明无边框鼠标穿透桌面歌词窗（`#/desktop-lyrics`），在 macOS 执行 `npm run tauri:build` 即可打包 `.dmg`。
 
 ---
 

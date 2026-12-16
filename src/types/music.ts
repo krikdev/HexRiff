@@ -12,7 +12,18 @@ export type SoundEffectId =
   | 'reverb-space'
   | 'bass-boost'
   | 'vocal'
-  | 'electronic';
+  | 'electronic'
+  | 'custom';
+
+export interface CustomEqSettings {
+  gains: [number, number, number, number, number, number];
+  reverbWet: number;
+}
+
+export type SleepTimerMode = 'off' | 'end-of-track' | '15' | '30' | '45' | '60';
+
+export type TrackSortField = 'default' | 'title' | 'artist' | 'format' | 'size' | 'duration';
+export type SortDirection = 'asc' | 'desc';
 
 export interface TrackMeta {
   /** Stable identifier derived from normalized relative path */
@@ -32,6 +43,8 @@ export interface TrackMeta {
   lyricPath?: string;
   /** Embedded or manually attached raw LRC/text lyrics */
   inlineLyrics?: string;
+  /** Per-track lyric timing offset in seconds (+ advances lyrics, - delays lyrics) */
+  lyricOffsetSec?: number;
   /** Static artwork URL (e.g. demo covers); local cover blobs are cached in memory */
   staticCoverUrl?: string;
   lastModified?: number;

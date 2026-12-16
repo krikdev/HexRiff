@@ -27,6 +27,7 @@ interface SyncLibraryPanelProps {
   onRelinkDirectory: () => void;
   onRelinkFilesInput: () => void;
   onRestoreHandle: () => void;
+  onRefreshFolders: () => void;
   onLoadDemo: () => void;
   onResetLibrary: () => void;
 }
@@ -43,6 +44,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
   onRelinkDirectory,
   onRelinkFilesInput,
   onRestoreHandle,
+  onRefreshFolders,
   onLoadDemo,
   onResetLibrary,
 }) => {
@@ -145,14 +147,24 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
           </button>
 
           {library && hasSavedDirHandle && (
-            <button
-              type="button"
-              onClick={onRestoreHandle}
-              className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
-            >
-              <RefreshCw className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
-              <span>一键恢复目录授权</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onRefreshFolders}
+                className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <RefreshCw className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
+                <span>增量刷新本地目录</span>
+              </button>
+              <button
+                type="button"
+                onClick={onRestoreHandle}
+                className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <FolderSync className="w-4 h-4" />
+                <span>一键恢复目录授权</span>
+              </button>
+            </>
           )}
 
           {library && (

@@ -9,6 +9,8 @@ interface FloatingLyricsOverlayProps {
   currentTime: number;
   duration: number;
   isPlaying: boolean;
+  lyricOffsetSec?: number;
+  showBilingualLyrics?: boolean;
   variant?: 'desktop' | 'mobile';
   onSeek?: (seconds: number) => void;
   onOpenFullLyrics?: () => void;
@@ -30,6 +32,8 @@ export const FloatingLyricsOverlay: React.FC<FloatingLyricsOverlayProps> = ({
   currentTime,
   duration,
   isPlaying,
+  lyricOffsetSec = 0,
+  showBilingualLyrics = true,
   variant = 'desktop',
   onSeek,
   onOpenFullLyrics,
@@ -46,10 +50,10 @@ export const FloatingLyricsOverlay: React.FC<FloatingLyricsOverlayProps> = ({
     (timeSec: number) => {
       if (lines.length === 0) return 0;
       if (!isSynced) return 0;
-      const idx = findActiveLyricIndex(lines, timeSec + LYRIC_LEAD_SECONDS);
+      const idx = findActiveLyricIndex(lines, timeSec + lyricOffsetSec + LYRIC_LEAD_SECONDS);
       return idx < 0 ? 0 : idx;
     },
-    [lines, isSynced]
+    [lines, isSynced, lyricOffsetSec]
   );
 
   useEffect(() => {
@@ -87,7 +91,7 @@ export const FloatingLyricsOverlay: React.FC<FloatingLyricsOverlayProps> = ({
   return (
     <div
       className={`w-full bg-transparent flex items-center justify-center select-none overflow-hidden ${
-        isMobile ? 'mt-5 px-2' : 'px-6 py-1'
+        isMobile ? 'mt-4 px-2' : 'px-6 py-1'
       }`}
     >
       <div
@@ -110,7 +114,9 @@ export const FloatingLyricsOverlay: React.FC<FloatingLyricsOverlayProps> = ({
           }}
         >
           {displayLines.map((line, i) => {
-            const text = line.texts[0] || '';
+            const primary = line.texts[0] || '';
+            const secondary = showBilingualLyrics && line.texts[1] ? ` · ${line.texts[1]}` : '';
+            const text = `${primary}${secondary}`;
             const isActive = i === clampedIdx;
             const dist = Math.abs(i - clampedIdx);
 
@@ -122,7 +128,7 @@ export const FloatingLyricsOverlay: React.FC<FloatingLyricsOverlayProps> = ({
                   if (onOpenFullLyrics) {
                     onOpenFullLyrics();
                   } else if (isSynced && lines.length > 0 && onSeek) {
-                    onSeek(line.time);
+                    onSeek(Math.max(0, line.time - lyricOffsetSec));
                   }
                 }}
                 style={{

@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {
+  AudioLines,
   Captions,
   ChevronDown,
   FileText,
@@ -18,25 +19,47 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {useDesktopLyrics} from '../hooks/useDesktopLyrics';
-import {ParsedLyrics, PlayMode, SoundEffectId, TrackMeta} from '../types/music';
+import {
+  CustomEqSettings,
+  ParsedLyrics,
+  PlayMode,
+  SleepTimerMode,
+  SoundEffectId,
+  TrackMeta,
+} from '../types/music';
 import {formatDuration} from '../utils/audioMetadata';
 import {findActiveLyricIndex} from '../utils/lrcParser';
+import {isTauriRuntime, toggleNativeDesktopLyrics} from '../utils/tauriBridge';
+import {AudioSpectrum} from './AudioSpectrum';
 import {BottomLyricMarquee} from './BottomLyricMarquee';
 import {CoverArt} from './CoverArt';
 import {FloatingLyricsOverlay} from './FloatingLyricsOverlay';
 import {LyricsPanel} from './LyricsPanel';
 import {QueuePanel} from './QueuePanel';
+import {SleepTimerControl} from './SleepTimerControl';
 import {SoundEffectSelector} from './SoundEffectSelector';
 
 interface PlayerBarProps {
   currentTrack: TrackMeta | null;
   coverUrl: string | null;
+  ambientRgb: string | null;
   isPlaying: boolean;
   currentTime: number;
   duration: number;
   playMode: PlayMode;
   soundEffect: SoundEffectId;
   onChangeSoundEffect: (id: SoundEffectId) => void;
+  customEq: CustomEqSettings;
+  onChangeCustomEq: (next: CustomEqSettings) => void;
+  showSpectrum: boolean;
+  onToggleSpectrum: () => void;
+  getFrequencyData: (target: Uint8Array<ArrayBuffer>) => boolean;
+  sleepTimerMode: SleepTimerMode;
+  sleepTimerRemainingSec: number | null;
+  onSelectSleepTimer: (mode: SleepTimerMode) => void;
+  showBilingualLyrics: boolean;
+  onToggleBilingualLyrics: () => void;
+  onAdjustLyricOffset: (trackId: string, deltaOrReset: number | 'reset') => void;
   volume: number;
   isMuted: boolean;
   parsedLyrics: ParsedLyrics | null;
@@ -54,6 +77,7 @@ interface PlayerBarProps {
   onToggleMute: () => void;
   onAttachLrc: (trackId: string, file: File) => void;
   onSelectQueueTrack: (trackId: string) => void;
+  onReorderQueue: (fromIndex: number, toIndex: number) => void;
   onRemoveQueueTrack: (trackId: string) => void;
   onRemoveManyQueueTracks: (trackIds: string[]) => void;
   onClearQueue: () => void;
@@ -76,12 +100,24 @@ function playModeLabel(mode: PlayMode): string {
 export const PlayerBar: React.FC<PlayerBarProps> = ({
   currentTrack,
   coverUrl,
+  ambientRgb,
   isPlaying,
   currentTime,
   duration,
   playMode,
   soundEffect,
   onChangeSoundEffect,
+  customEq,
+  onChangeCustomEq,
+  showSpectrum,
+  onToggleSpectrum,
+  getFrequencyData,
+  sleepTimerMode,
+  sleepTimerRemainingSec,
+  onSelectSleepTimer,
+  showBilingualLyrics,
+  onToggleBilingualLyrics,
+  onAdjustLyricOffset,
   volume,
   isMuted,
   parsedLyrics,
@@ -99,6 +135,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   onToggleMute,
   onAttachLrc,
   onSelectQueueTrack,
+  onReorderQueue,
   onRemoveQueueTrack,
   onRemoveManyQueueTracks,
   onClearQueue,
@@ -109,43 +146,58 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   const [mobileSheetTab, setMobileSheetTab] = useState<'cover' | 'lyrics' | 'queue'>('cover');
   const [showBottomBarLyric, setShowBottomBarLyric] = useState(true);
   const [showFloatingLyrics, setShowFloatingLyrics] = useState(false);
+  const [nativeLyricsOpen, setNativeLyricsOpen] = useState(false);
 
   const safeDuration = duration > 0 ? duration : currentTrack?.duration || 0;
   const progressPercent = safeDuration > 0 ? Math.min(100, (currentTime / safeDuration) * 100) : 0;
+  const lyricOffsetSec = currentTrack?.lyricOffsetSec ?? 0;
 
-  // Compute current active lyric index & primary line for mobile bar
+  // Compute current active lyric index & primary line for mobile mini bar
   const activeLyricIndex = useMemo(() => {
     if (!parsedLyrics || parsedLyrics.lines.length === 0) return -1;
     if (!parsedLyrics.isSynced) return 0;
-    const idx = findActiveLyricIndex(parsedLyrics.lines, currentTime + 0.25);
+    const idx = findActiveLyricIndex(parsedLyrics.lines, currentTime + lyricOffsetSec + 0.25);
     return idx < 0 ? 0 : idx;
-  }, [parsedLyrics, currentTime]);
+  }, [parsedLyrics, currentTime, lyricOffsetSec]);
 
   const livePrimaryLine = useMemo(() => {
     if (!parsedLyrics || parsedLyrics.lines.length === 0 || activeLyricIndex < 0) return '';
     return parsedLyrics.lines[activeLyricIndex]?.texts[0] || '';
   }, [parsedLyrics, activeLyricIndex]);
 
-  // Optional Cross-App Always-on-Top PiP Lyrics (stays visible even when browser window is hidden)
+  // Optional Cross-App Always-on-Top PiP Lyrics (web fallback when not in Tauri)
   const {isPipLyricsOpen, togglePipLyrics} = useDesktopLyrics({
     trackTitle: currentTrack?.title || '',
     lines: parsedLyrics?.lines ?? [],
     isSynced: Boolean(parsedLyrics?.isSynced),
-    currentTime,
+    currentTime: Math.max(0, currentTime + lyricOffsetSec),
     duration: safeDuration,
     isPlaying,
     onNotify,
   });
 
+  const handleCrossAppLyrics = async () => {
+    if (isTauriRuntime()) {
+      const opened = await toggleNativeDesktopLyrics();
+      if (opened !== null) {
+        setNativeLyricsOpen(opened);
+        onNotify(opened ? '已开启 macOS 原生透明桌面歌词' : '已关闭原生桌面歌词');
+        return;
+      }
+    }
+    togglePipLyrics();
+  };
+
+  const isCrossAppOpen = isTauriRuntime() ? nativeLyricsOpen : isPipLyricsOpen;
   const showDesktopDockedLyrics = showFloatingLyrics && Boolean(currentTrack);
   const showBottomMarquee =
-    showBottomBarLyric && !showDesktopDockedLyrics && !isPipLyricsOpen && Boolean(currentTrack);
+    showBottomBarLyric && !showDesktopDockedLyrics && !isCrossAppOpen && Boolean(currentTrack);
 
   return (
     <>
       {/* DESKTOP BOTTOM PLAYER AREA (>= lg) */}
       <footer className="hidden lg:flex flex-col border-t border-black/[0.08] dark:border-white/[0.08] bg-white/95 dark:bg-[#101218]/95 backdrop-blur-md shrink-0 z-30">
-        {/* Docked Transparent Borderless 3-Row Upward-Scrolling Lyrics (mutually exclusive with 底栏词, zero overlap with song list) */}
+        {/* Docked Transparent Borderless 3-Row Upward-Scrolling Lyrics */}
         {showDesktopDockedLyrics && (
           <FloatingLyricsOverlay
             visible
@@ -154,11 +206,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             currentTime={currentTime}
             duration={safeDuration}
             isPlaying={isPlaying}
+            lyricOffsetSec={lyricOffsetSec}
+            showBilingualLyrics={showBilingualLyrics}
             onSeek={onSeek}
           />
         )}
 
-        {/* Uniform-Speed Right-to-Left Sliding Bottom Lyric Strip (hidden whenever 桌面歌词 or 跨窗置顶 is active) */}
+        {/* Uniform-Speed Right-to-Left Sliding Bottom Lyric Strip */}
         {showBottomMarquee && (
           <BottomLyricMarquee
             trackTitle={currentTrack!.title}
@@ -166,15 +220,17 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             currentTime={currentTime}
             duration={safeDuration}
             isPlaying={isPlaying}
+            lyricOffsetSec={lyricOffsetSec}
+            showBilingualLyrics={showBilingualLyrics}
             onSeek={onSeek}
             onOpenFullLyrics={() => onToggleDesktopSideTab('lyrics')}
           />
         )}
 
         {/* Main 82px Transport Bar */}
-        <div className="flex items-center justify-between gap-6 h-[82px] px-6">
-          {/* Left: Track info */}
-          <div className="flex items-center gap-3.5 w-[260px] xl:w-[300px] min-w-0">
+        <div className="flex items-center justify-between gap-4 xl:gap-6 h-[82px] px-5 xl:px-6">
+          {/* Left: Track info + Minimalist Real-time Audio Spectrum */}
+          <div className="flex items-center gap-3 w-[250px] xl:w-[310px] min-w-0">
             <CoverArt
               src={coverUrl}
               alt={currentTrack?.title || '未播放'}
@@ -184,7 +240,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             />
             {currentTrack ? (
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <p className="text-sm font-semibold text-[#111318] dark:text-white truncate">
                     {currentTrack.title}
                   </p>
@@ -198,11 +254,22 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5">
-                  {currentTrack.artist}
-                  <span className="mx-1.5" aria-hidden="true">·</span>
-                  <span className="font-mono-num">{currentTrack.format}</span>
-                </p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate flex-1 min-w-0">
+                    {currentTrack.artist}
+                    <span className="mx-1.5" aria-hidden="true">·</span>
+                    <span className="font-mono-num">{currentTrack.format}</span>
+                  </p>
+                  {showSpectrum && (
+                    <AudioSpectrum
+                      isPlaying={isPlaying}
+                      enabled={showSpectrum}
+                      getFrequencyData={getFrequencyData}
+                      variant="bar"
+                      className="w-14 h-3.5 shrink-0"
+                    />
+                  )}
+                </div>
               </div>
             ) : (
               <div className="min-w-0">
@@ -217,8 +284,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
           </div>
 
           {/* Center: Controls + Progress Scrubber */}
-          <div className="flex-1 max-w-xl flex flex-col items-center gap-1.5">
-            <div className="flex items-center gap-4">
+          <div className="flex-1 max-w-xl flex flex-col items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-3.5">
               <button
                 type="button"
                 onClick={onCyclePlayMode}
@@ -231,12 +298,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 }`}
               >
                 <PlayModeIcon mode={playMode} className="w-3.5 h-3.5" />
-                <span className="whitespace-nowrap">{playModeLabel(playMode)}</span>
+                <span className="whitespace-nowrap hidden xl:inline">{playModeLabel(playMode)}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onPrev}
+                title="上一曲 (⌘/Ctrl + ←)"
                 aria-label="上一曲"
                 className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors"
               >
@@ -246,6 +314,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <button
                 type="button"
                 onClick={onTogglePlay}
+                title={isPlaying ? '暂停 (Space)' : '播放 (Space)'}
                 aria-label={isPlaying ? '暂停' : '播放'}
                 className="w-10 h-10 rounded-full bg-[#D94A2B] dark:bg-[#E85D3F] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all shadow-sm"
               >
@@ -259,13 +328,19 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <button
                 type="button"
                 onClick={onNext}
+                title="下一曲 (⌘/Ctrl + →)"
                 aria-label="下一曲"
                 className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors"
               >
                 <SkipForward className="w-4 h-4 fill-current" />
               </button>
 
-              <span className="w-[74px]" aria-hidden="true" />
+              <SleepTimerControl
+                mode={sleepTimerMode}
+                remainingSec={sleepTimerRemainingSec}
+                onSelectMode={onSelectSleepTimer}
+                variant="desktop"
+              />
             </div>
 
             <div className="w-full flex items-center gap-2.5">
@@ -297,13 +372,30 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             </div>
           </div>
 
-          {/* Right: Sound Effects, Bottom Lyric toggle, Desktop Floating Lyrics, Side Lyrics, Queue, Volume */}
-          <div className="flex items-center justify-end gap-1.5 shrink-0">
+          {/* Right: Sound Effects, Spectrum toggle, Lyrics controls, Queue, Volume */}
+          <div className="flex items-center justify-end gap-1 shrink-0">
             <SoundEffectSelector
               value={soundEffect}
               onChange={onChangeSoundEffect}
+              customEq={customEq}
+              onChangeCustomEq={onChangeCustomEq}
               variant="desktop"
             />
+
+            <button
+              type="button"
+              onClick={onToggleSpectrum}
+              title={showSpectrum ? '隐藏实时频谱律动' : '显示实时频谱律动'}
+              aria-label="切换频谱律动"
+              className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
+                showSpectrum
+                  ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+              }`}
+            >
+              <AudioLines className="w-3.5 h-3.5" />
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -316,13 +408,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               }}
               title={showBottomMarquee ? '隐藏底栏滚动歌词' : '在底部播放区展示匀速滚动歌词'}
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                showBottomBarLyric && !showFloatingLyrics && !isPipLyricsOpen
+                showBottomBarLyric && !showFloatingLyrics && !isCrossAppOpen
                   ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
               <Captions className="w-3.5 h-3.5" />
-              <span>底栏词</span>
+              <span className="hidden xl:inline">底栏词</span>
             </button>
 
             <button
@@ -331,7 +423,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               title={
                 showFloatingLyrics
                   ? '关闭底部无边框多行歌词'
-                  : '在播放栏上方展开三行无边框上下滚动歌词（自动隐藏底栏词，不遮挡歌曲列表）'
+                  : '在播放栏上方展开三行无边框上下滚动歌词（自动隐藏底栏词）'
               }
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
                 showFloatingLyrics
@@ -340,16 +432,20 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               }`}
             >
               <Subtitles className="w-3.5 h-3.5" />
-              <span>桌面歌词</span>
+              <span className="hidden xl:inline">桌面词</span>
             </button>
 
             <button
               type="button"
-              onClick={togglePipLyrics}
-              title="跨应用置顶小窗（隐藏浏览器切换其他应用时仍可见；受浏览器安全机制限制会带有系统窗口边框）"
+              onClick={() => void handleCrossAppLyrics()}
+              title={
+                isTauriRuntime()
+                  ? '开启 / 关闭 macOS 原生透明无边框桌面歌词'
+                  : '跨应用置顶小窗（隐藏浏览器切换其他应用时仍可见）'
+              }
               aria-label="跨应用置顶歌词窗"
               className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
-                isPipLyricsOpen
+                isCrossAppOpen
                   ? 'bg-[#D94A2B]/15 dark:bg-[#E85D3F]/20 text-[#D94A2B] dark:text-[#E85D3F]'
                   : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
@@ -383,10 +479,11 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <span>队列</span>
             </button>
 
-            <div className="flex items-center gap-1.5 pl-1.5 ml-0.5 border-l border-black/[0.08] dark:border-white/[0.08]">
+            <div className="flex items-center gap-1 pl-1.5 ml-0.5 border-l border-black/[0.08] dark:border-white/[0.08]">
               <button
                 type="button"
                 onClick={onToggleMute}
+                title="静音 / 取消静音 (M)"
                 aria-label={isMuted ? '取消静音' : '静音'}
                 className="w-8 h-8 flex items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 hover:text-[#111318] dark:hover:text-white"
               >
@@ -396,7 +493,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                   <Volume2 className="w-4 h-4" />
                 )}
               </button>
-              <div className="relative w-16 xl:w-20 h-4 flex items-center">
+              <div className="relative w-14 xl:w-20 h-4 flex items-center">
                 <div className="w-full h-1 rounded-full bg-black/10 dark:bg-white/12 overflow-hidden">
                   <div
                     className="h-full bg-neutral-700 dark:bg-neutral-300"
@@ -482,11 +579,22 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      {/* MOBILE FULL-SCREEN NOW PLAYING & LYRICS SHEET */}
+      {/* MOBILE FULL-SCREEN NOW PLAYING & LYRICS SHEET WITH AMBIENT COVER GLOW */}
       {mobileSheetOpen && currentTrack && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] pt-safe pb-safe">
+        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] pt-safe pb-safe overflow-hidden">
+          {/* Dark-mode cover-derived ambient radial glow */}
+          {ambientRgb && (
+            <div
+              aria-hidden="true"
+              className="hidden dark:block pointer-events-none absolute inset-0 transition-all duration-700"
+              style={{
+                background: `radial-gradient(circle at 50% 28%, rgba(${ambientRgb}, 0.34) 0%, rgba(${ambientRgb}, 0.12) 40%, rgba(11, 12, 15, 0) 76%)`,
+              }}
+            />
+          )}
+
           {/* Sheet top header */}
-          <div className="flex items-center justify-between px-4 h-14 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
+          <div className="relative z-10 flex items-center justify-between px-4 h-14 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
             <button
               type="button"
               onClick={() => setMobileSheetOpen(false)}
@@ -530,29 +638,64 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
           </div>
 
           {/* Sheet body */}
-          <div className="flex-1 min-h-0 overflow-hidden">
+          <div className="relative z-10 flex-1 min-h-0 overflow-hidden">
             {mobileSheetTab === 'cover' && (
               <div className="h-full flex flex-col items-center justify-center px-6 text-center">
                 <CoverArt
                   src={coverUrl}
                   alt={currentTrack.title}
-                  sizeClass="w-52 h-52 sm:w-64 sm:h-64 shadow-2xl"
+                  sizeClass="w-48 h-48 sm:w-60 sm:h-60 shadow-2xl"
                   roundedClass="rounded-2xl"
                   spinning={isPlaying && !coverUrl}
                 />
-                <h2 className="mt-5 text-xl font-semibold text-[#111318] dark:text-white max-w-full truncate">
+                <h2 className="mt-4 text-xl font-semibold text-[#111318] dark:text-white max-w-full truncate">
                   {currentTrack.title}
                 </h2>
                 <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400 max-w-full truncate">
                   {currentTrack.artist} · {currentTrack.album}
                 </p>
-                <div className="mt-2.5">
+
+                {showSpectrum && (
+                  <div className="mt-3 w-44 h-6 flex items-center justify-center">
+                    <AudioSpectrum
+                      isPlaying={isPlaying}
+                      enabled={showSpectrum}
+                      getFrequencyData={getFrequencyData}
+                      variant="sheet"
+                      className="w-full h-full"
+                    />
+                  </div>
+                )}
+
+                <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
                   <SoundEffectSelector
                     value={soundEffect}
                     onChange={onChangeSoundEffect}
+                    customEq={customEq}
+                    onChangeCustomEq={onChangeCustomEq}
                     variant="mobile"
                   />
+                  <SleepTimerControl
+                    mode={sleepTimerMode}
+                    remainingSec={sleepTimerRemainingSec}
+                    onSelectMode={onSelectSleepTimer}
+                    variant="mobile"
+                  />
+                  <button
+                    type="button"
+                    onClick={onToggleSpectrum}
+                    aria-label="切换频谱"
+                    className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-medium transition-colors ${
+                      showSpectrum
+                        ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                        : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300'
+                    }`}
+                  >
+                    <AudioLines className="w-3.5 h-3.5" />
+                    <span>频谱</span>
+                  </button>
                 </div>
+
                 <FloatingLyricsOverlay
                   visible
                   variant="mobile"
@@ -561,6 +704,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                   currentTime={currentTime}
                   duration={safeDuration}
                   isPlaying={isPlaying}
+                  lyricOffsetSec={lyricOffsetSec}
+                  showBilingualLyrics={showBilingualLyrics}
                   onOpenFullLyrics={() => setMobileSheetTab('lyrics')}
                 />
               </div>
@@ -571,8 +716,12 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 track={currentTrack}
                 parsedLyrics={parsedLyrics}
                 currentTime={currentTime}
+                lyricOffsetSec={lyricOffsetSec}
+                showBilingualLyrics={showBilingualLyrics}
                 onSeek={onSeek}
                 onAttachLrc={onAttachLrc}
+                onAdjustLyricOffset={onAdjustLyricOffset}
+                onToggleBilingualLyrics={onToggleBilingualLyrics}
                 compact
               />
             )}
@@ -585,6 +734,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 isPlaying={isPlaying}
                 sourceLabel={queueSourceLabel}
                 onSelectTrack={onSelectQueueTrack}
+                onReorderQueue={onReorderQueue}
                 onRemoveTrack={onRemoveQueueTrack}
                 onRemoveManyTracks={onRemoveManyQueueTracks}
                 onClearQueue={onClearQueue}
@@ -593,7 +743,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
           </div>
 
           {/* Sheet transport controls */}
-          <div className="px-6 pt-3 pb-6 border-t border-black/[0.06] dark:border-white/[0.06] shrink-0 space-y-4">
+          <div className="relative z-10 px-6 pt-3 pb-6 border-t border-black/[0.06] dark:border-white/[0.06] shrink-0 space-y-4">
             <div className="space-y-1.5">
               <div className="relative w-full h-5 flex items-center">
                 <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/15 overflow-hidden">

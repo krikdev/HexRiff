@@ -8,6 +8,8 @@ interface BottomLyricMarqueeProps {
   currentTime: number;
   duration: number;
   isPlaying: boolean;
+  lyricOffsetSec?: number;
+  showBilingualLyrics?: boolean;
   onSeek: (seconds: number) => void;
   onOpenFullLyrics: () => void;
 }
@@ -26,6 +28,8 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
   currentTime,
   duration,
   isPlaying,
+  lyricOffsetSec = 0,
+  showBilingualLyrics = true,
   onSeek,
   onOpenFullLyrics,
 }) => {
@@ -56,7 +60,8 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
   }, []);
 
   const applyTransformForTime = useCallback(
-    (timeSec: number) => {
+    (rawTimeSec: number) => {
+      const timeSec = Math.max(0, rawTimeSec + lyricOffsetSec);
       const trackEl = trackRef.current;
       const bounds = boundsRef.current;
       const vpWidth = viewportWidthRef.current;
@@ -93,16 +98,12 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
       const currLine = lines[idx];
       const nextLine = lines[idx + 1];
 
-      // Pure uniform linear glide across the exact time interval between consecutive lines:
-      // At progress = 0: startX = left[i] - gap/2
-      // At progress = 0.5: targetX = center[i] (active bold line is dead center!)
-      // At progress = 1.0: endX = right[i] + gap/2 === left[i+1] - gap/2 (100% seamless handoff!)
       const startX = currBound.left - ITEM_GAP_PX / 2;
       const endX = currBound.right + ITEM_GAP_PX / 2;
 
       const lineDuration = nextLine
         ? Math.max(0.25, nextLine.time - currLine.time)
-        : Math.max(2.5, (duration > currLine.time ? duration - currLine.time : 4));
+        : Math.max(2.5, duration > currLine.time ? duration - currLine.time : 4);
 
       const progress = Math.max(0, Math.min(1, (timeSec - currLine.time) / lineDuration));
       const targetX = startX + (endX - startX) * progress;
@@ -110,7 +111,7 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
       const tx = vpWidth / 2 - targetX;
       trackEl.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
     },
-    [lines, isSynced, duration]
+    [lines, isSynced, duration, lyricOffsetSec]
   );
 
   useLayoutEffect(() => {
@@ -118,7 +119,7 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
     measureBounds();
     anchorRef.current = {audioTime: currentTime, wallTime: performance.now()};
     applyTransformForTime(currentTime);
-  }, [lines, trackTitle, measureBounds, applyTransformForTime]);
+  }, [lines, trackTitle, showBilingualLyrics, measureBounds, applyTransformForTime]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -197,7 +198,9 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
           className="inline-flex items-center whitespace-nowrap will-change-transform"
         >
           {lines.map((line, i) => {
-            const text = line.texts[0] || '';
+            const primary = line.texts[0] || '';
+            const secondary = showBilingualLyrics && line.texts[1] ? ` · ${line.texts[1]}` : '';
+            const text = `${primary}${secondary}`;
             const isActive = i === activeIdx;
             const dist = Math.abs(i - activeIdx);
 
@@ -208,7 +211,9 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
                   itemRefs.current[i] = el;
                 }}
                 type="button"
-                onClick={() => (isSynced ? onSeek(line.time) : onOpenFullLyrics())}
+                onClick={() =>
+                  isSynced ? onSeek(Math.max(0, line.time - lyricOffsetSec)) : onOpenFullLyrics()
+                }
                 style={
                   isActive
                     ? {textShadow: '0 0 0.55px currentColor, 0 0 0.55px currentColor'}

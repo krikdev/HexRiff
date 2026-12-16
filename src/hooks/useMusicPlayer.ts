@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  CustomEqSettings,
   FolderNode,
   LibraryIndex,
   ParsedLyrics,
@@ -7,12 +8,14 @@ import {
   PlayMode,
   RuntimeAudioSource,
   ScanResult,
+  SleepTimerMode,
   SoundEffectId,
   TrackMeta,
 } from '../types/music';
-import {AudioEffectsEngine, getSoundEffectPreset} from '../utils/audioEffects';
+import {AudioEffectsEngine, DEFAULT_CUSTOM_EQ, getSoundEffectPreset} from '../utils/audioEffects';
 import {extractAudioTags, inferMetaFromPath} from '../utils/audioMetadata';
 import {createDemoBundle, DemoBundle} from '../utils/demoLibrary';
+import {isTauriRuntime, publishDesktopLyricsState} from '../utils/tauriBridge';
 import {
   buildFolderTreeFromTracks,
   collectFolderTrackIds,
@@ -119,6 +122,22 @@ export function useMusicPlayer() {
   const [playMode, setPlayMode] = useState<PlayMode>('repeat-all');
   const [soundEffect, setSoundEffect] = useState<SoundEffectId>('flat');
   const soundEffectRef = useRef<SoundEffectId>('flat');
+  const [customEq, setCustomEq] = useState<CustomEqSettings>(() => ({
+    gains: [...DEFAULT_CUSTOM_EQ.gains],
+    reverbWet: DEFAULT_CUSTOM_EQ.reverbWet,
+  }));
+  const customEqRef = useRef<CustomEqSettings>({
+    gains: [...DEFAULT_CUSTOM_EQ.gains],
+    reverbWet: DEFAULT_CUSTOM_EQ.reverbWet,
+  });
+  const [showSpectrum, setShowSpectrum] = useState<boolean>(true);
+  const showSpectrumRef = useRef<boolean>(true);
+  const [showBilingualLyrics, setShowBilingualLyrics] = useState<boolean>(true);
+  const [sleepTimerMode, setSleepTimerMode] = useState<SleepTimerMode>('off');
+  const sleepTimerModeRef = useRef<SleepTimerMode>('off');
+  const [sleepTimerRemainingSec, setSleepTimerRemainingSec] = useState<number | null>(null);
+  const pendingResumeRef = useRef<{trackId: string; position: number} | null>(null);
+  const lastSavedPosRef = useRef<number>(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -165,11 +184,25 @@ export function useMusicPlayer() {
       setVolume(prefs.volume);
       setSoundEffect(prefs.soundEffect);
       soundEffectRef.current = prefs.soundEffect;
+      setCustomEq(prefs.customEq);
+      customEqRef.current = prefs.customEq;
+      effectsEngineRef.current?.setCustomEq(prefs.customEq, null);
+      setShowSpectrum(prefs.showSpectrum);
+      showSpectrumRef.current = prefs.showSpectrum;
+      setShowBilingualLyrics(prefs.showBilingualLyrics);
       if (savedLib) {
         setLibrary(savedLib);
         if (prefs.lastTrackId && savedLib.tracks.some((t) => t.id === prefs.lastTrackId)) {
           setCurrentTrackId(prefs.lastTrackId);
           setQueueTrackIds(savedLib.tracks.map((t) => t.id));
+          if (prefs.lastTrackPosition > 1) {
+            pendingResumeRef.current = {
+              trackId: prefs.lastTrackId,
+              position: prefs.lastTrackPosition,
+            };
+            lastSavedPosRef.current = prefs.lastTrackPosition;
+            setCurrentTime(prefs.lastTrackPosition);
+          }
         }
       }
       if (Object.keys(dirHandlesMap).length > 0) {
@@ -227,7 +260,7 @@ export function useMusicPlayer() {
     };
   }, []);
 
-  // Persist user preferences
+  // Persist user preferences (including resume playback position, custom EQ & visual toggles)
   useEffect(() => {
     if (isHydrating) return;
     void savePreferences({
@@ -235,9 +268,84 @@ export function useMusicPlayer() {
       playMode,
       volume,
       lastTrackId: currentTrackId,
+      lastTrackPosition: lastSavedPosRef.current,
       soundEffect,
+      customEq,
+      showSpectrum,
+      showBilingualLyrics,
     });
-  }, [theme, playMode, volume, currentTrackId, soundEffect, isHydrating]);
+  }, [
+    theme,
+    playMode,
+    volume,
+    currentTrackId,
+    soundEffect,
+    customEq,
+    showSpectrum,
+    showBilingualLyrics,
+    isHydrating,
+  ]);
+
+  // Periodically save playback position for seamless resume across reloads
+  useEffect(() => {
+    if (isHydrating || !currentTrackId) return;
+    if (Math.abs(currentTime - lastSavedPosRef.current) < 3 && isPlaying) return;
+    lastSavedPosRef.current = currentTime;
+    void savePreferences({
+      theme,
+      playMode,
+      volume,
+      lastTrackId: currentTrackId,
+      lastTrackPosition: currentTime,
+      soundEffect,
+      customEq,
+      showSpectrum,
+      showBilingualLyrics,
+    });
+  }, [
+    currentTime,
+    isPlaying,
+    isHydrating,
+    currentTrackId,
+    theme,
+    playMode,
+    volume,
+    soundEffect,
+    customEq,
+    showSpectrum,
+    showBilingualLyrics,
+  ]);
+
+  // Sleep timer countdown
+  useEffect(() => {
+    sleepTimerModeRef.current = sleepTimerMode;
+    if (sleepTimerMode === 'off' || sleepTimerMode === 'end-of-track') {
+      setSleepTimerRemainingSec(null);
+      return;
+    }
+    const totalSec = parseInt(sleepTimerMode, 10) * 60;
+    setSleepTimerRemainingSec(totalSec);
+
+    const timer = window.setInterval(() => {
+      setSleepTimerRemainingSec((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          if (audioElRef.current && !audioElRef.current.paused) {
+            audioElRef.current.pause();
+          }
+          setIsPlaying(false);
+          setSleepTimerMode('off');
+          sleepTimerModeRef.current = 'off';
+          showToast('睡眠定时已到，已自动暂停播放');
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [sleepTimerMode, showToast]);
 
   // Derived maps & folder tree
   const trackMap = useMemo(() => {
@@ -624,6 +732,194 @@ export function useMusicPlayer() {
     }
   }, [savedDirHandles, library, showToast, resolveAudioSource, enrichTracksInBackground]);
 
+  // One-click incremental refresh for all mounted FileSystemDirectoryHandles
+  const refreshMountedFolders = useCallback(async () => {
+    const entries = Object.entries(savedDirHandles);
+    if (entries.length === 0 || !library) {
+      showToast('暂无已挂载的本地目录，请先导入或关联目录', 'warning');
+      return false;
+    }
+
+    try {
+      setIsScanning(true);
+      setScanProgress(0);
+      const audioMap = new Map(runtimeAudioRef.current);
+      const fpMap = new Map(runtimeByFingerprintRef.current);
+      const lyricMap = new Map(runtimeLyricRef.current);
+
+      const excludedSet = new Set(library.excludedPaths);
+      const isExcluded = (fullPath: string) =>
+        excludedSet.has(fullPath) ||
+        library.excludedPaths.some((ex) => fullPath.startsWith(`${ex}/`));
+
+      const existingById = new Map<string, TrackMeta>();
+      for (const t of library.tracks) existingById.set(t.id, t);
+
+      const refreshedRootKeys = new Set<string>();
+      const scannedTrackIds = new Set<string>();
+      const newlyAddedTracks: TrackMeta[] = [];
+      const updatedTrackMap = new Map<string, TrackMeta>();
+
+      for (const [rootKey, dirHandle] of entries) {
+        try {
+          const reqPerm = (
+            dirHandle as unknown as {
+              requestPermission?: (desc: {mode: 'read'}) => Promise<'granted' | 'denied' | 'prompt'>;
+            }
+          ).requestPermission;
+          if (reqPerm) {
+            const perm = await reqPerm.call(dirHandle, {mode: 'read'});
+            if (perm !== 'granted') continue;
+          }
+
+          const scanned = await scanDirectoryHandle(dirHandle, (n) => setScanProgress(n));
+          refreshedRootKeys.add(rootKey);
+
+          const prefixPath = (rel: string) =>
+            rel.startsWith(`${rootKey}/`) ? rel : `${rootKey}/${rel}`;
+
+          scanned.lyricMap.forEach((f, relPath) => {
+            const full = prefixPath(relPath);
+            lyricMap.set(full, f);
+            lyricMap.set(relPath, f);
+          });
+
+          for (const entry of scanned.audioFiles) {
+            const fullRelPath = prefixPath(entry.relativePath);
+            if (isExcluded(fullRelPath)) continue;
+
+            const fullFolderPath = entry.folderPath ? prefixPath(entry.folderPath) : rootKey;
+            const fullLyricPath = entry.lyricPath ? prefixPath(entry.lyricPath) : undefined;
+            scannedTrackIds.add(fullRelPath);
+
+            if (entry.fileHandle) {
+              const src: RuntimeAudioSource = {kind: 'handle', handle: entry.fileHandle};
+              audioMap.set(fullRelPath, src);
+              audioMap.set(entry.relativePath, src);
+              if (entry.size > 0) {
+                fpMap.set(`${entry.fileName.toLowerCase()}::${entry.size}`, src);
+              }
+            }
+
+            const existing = existingById.get(fullRelPath);
+            if (existing) {
+              updatedTrackMap.set(fullRelPath, {
+                ...existing,
+                size: entry.size,
+                lastModified: entry.lastModified,
+                lyricPath: fullLyricPath ?? existing.lyricPath,
+              });
+            } else {
+              const inferred = inferMetaFromPath(entry.fileName, fullFolderPath);
+              const fresh: TrackMeta = {
+                id: fullRelPath,
+                relativePath: fullRelPath,
+                folderPath: fullFolderPath,
+                fileName: entry.fileName,
+                title: inferred.title,
+                artist: inferred.artist,
+                album: inferred.album,
+                format: entry.format,
+                size: entry.size,
+                duration: 0,
+                lyricPath: fullLyricPath,
+                lastModified: entry.lastModified,
+              };
+              updatedTrackMap.set(fullRelPath, fresh);
+              newlyAddedTracks.push(fresh);
+            }
+          }
+        } catch {
+          // Skip directory if unavailable
+        }
+      }
+
+      setIsScanning(false);
+      if (refreshedRootKeys.size === 0) {
+        showToast('未能获取目录读取权限，增量刷新已取消', 'warning');
+        return false;
+      }
+
+      const belongsToRefreshedRoot = (track: TrackMeta) =>
+        Array.from(refreshedRootKeys).some(
+          (rk) => track.relativePath === rk || track.relativePath.startsWith(`${rk}/`)
+        );
+
+      const removedIds = new Set<string>();
+      const finalTracks: TrackMeta[] = [];
+
+      // Keep untouched roots & still-existing tracks in refreshed roots
+      for (const t of library.tracks) {
+        if (!belongsToRefreshedRoot(t)) {
+          finalTracks.push(t);
+        } else if (scannedTrackIds.has(t.id)) {
+          finalTracks.push(updatedTrackMap.get(t.id) ?? t);
+        } else {
+          removedIds.add(t.id);
+          audioMap.delete(t.relativePath);
+          audioMap.delete(t.id);
+        }
+      }
+      // Append newly discovered tracks
+      for (const fresh of newlyAddedTracks) {
+        finalTracks.push(fresh);
+      }
+
+      const now = new Date().toISOString();
+      const updatedPlaylists =
+        removedIds.size > 0
+          ? library.playlists.map((pl) => ({
+              ...pl,
+              trackIds: pl.trackIds.filter((id) => !removedIds.has(id)),
+              updatedAt: now,
+            }))
+          : library.playlists;
+
+      if (removedIds.size > 0) {
+        setQueueTrackIds((prev) => prev.filter((id) => !removedIds.has(id)));
+        setShuffledIds((prev) => prev.filter((id) => !removedIds.has(id)));
+      }
+
+      const preservedFolders = collectAllFolderPathsFromLibrary(
+        finalTracks,
+        library.folderPaths ?? []
+      );
+
+      const nextLibrary: LibraryIndex = {
+        ...library,
+        updatedAt: now,
+        folderPaths: preservedFolders,
+        tracks: finalTracks,
+        playlists: updatedPlaylists,
+      };
+
+      runtimeAudioRef.current = audioMap;
+      runtimeByFingerprintRef.current = fpMap;
+      runtimeLyricRef.current = lyricMap;
+      setAudioSourceVersion((v) => v + 1);
+      setPlaybackError(null);
+      commitLibrary(nextLibrary);
+
+      if (newlyAddedTracks.length > 0 || removedIds.size > 0) {
+        showToast(
+          `目录增量刷新完成：新增 ${newlyAddedTracks.length} 首，移除 ${removedIds.size} 首`,
+          'success'
+        );
+      } else {
+        showToast(`目录已是最新状态（${finalTracks.length} 首已就绪）`, 'success');
+      }
+
+      if (newlyAddedTracks.length > 0) {
+        void enrichTracksInBackground(newlyAddedTracks, audioMap, nextLibrary);
+      }
+      return true;
+    } catch {
+      setIsScanning(false);
+      showToast('目录增量刷新失败，请检查目录权限后重试', 'warning');
+      return false;
+    }
+  }, [savedDirHandles, library, commitLibrary, showToast, enrichTracksInBackground]);
+
   // Relink via directory picker (after importing XML/JSON on macOS)
   const relinkWithDirectoryPicker = useCallback(
     async (onFallbackToInput?: () => void) => {
@@ -973,6 +1269,31 @@ export function useMusicPlayer() {
     [library, commitLibrary, currentTrackId, showToast]
   );
 
+  // Per-track lyric timing offset adjustment (±0.2s or reset)
+  const adjustTrackLyricOffset = useCallback(
+    (trackId: string, deltaOrReset: number | 'reset') => {
+      if (!library) return;
+      const target = library.tracks.find((t) => t.id === trackId);
+      if (!target) return;
+      const current = target.lyricOffsetSec ?? 0;
+      const nextOffset =
+        deltaOrReset === 'reset'
+          ? 0
+          : Math.max(-15, Math.min(15, Math.round((current + deltaOrReset) * 10) / 10));
+
+      commitLibrary({
+        ...library,
+        updatedAt: new Date().toISOString(),
+        tracks: library.tracks.map((t) =>
+          t.id === trackId
+            ? {...t, lyricOffsetSec: nextOffset === 0 ? undefined : nextOffset}
+            : t
+        ),
+      });
+    },
+    [library, commitLibrary]
+  );
+
   // Audio playback core
   const loadAndPlayTrack = useCallback(
     async (trackId: string, autoPlay = true) => {
@@ -1015,8 +1336,30 @@ export function useMusicPlayer() {
         audioEl.volume = isMuted ? 0 : volume;
         audioEl.load();
 
+        // Resume saved playback position if this is the hydrated last track
+        const resume = pendingResumeRef.current;
+        if (resume && resume.trackId === trackId && resume.position > 1) {
+          pendingResumeRef.current = null;
+          const applyResume = () => {
+            if (Number.isFinite(audioEl.duration) && resume.position < audioEl.duration - 1.5) {
+              audioEl.currentTime = resume.position;
+              setCurrentTime(resume.position);
+            }
+          };
+          if (audioEl.readyState >= 1) {
+            applyResume();
+          } else {
+            audioEl.addEventListener('loadedmetadata', applyResume, {once: true});
+          }
+        } else {
+          pendingResumeRef.current = null;
+          lastSavedPosRef.current = 0;
+        }
+
         if (autoPlay) {
-          if (soundEffectRef.current !== 'flat') {
+          if (soundEffectRef.current !== 'flat' || showSpectrumRef.current) {
+            effectsEngineRef.current?.ensureConnected(audioEl);
+            effectsEngineRef.current?.setCustomEq(customEqRef.current, audioEl);
             effectsEngineRef.current?.setPreset(soundEffectRef.current, audioEl);
           } else {
             effectsEngineRef.current?.resumeIfNeeded();
@@ -1032,7 +1375,7 @@ export function useMusicPlayer() {
         showToast(`播放失败：${track.title}`, 'warning');
       }
     },
-    [trackMap, isMuted, volume, showToast]
+    [trackMap, isMuted, volume, resolveAudioSource, showToast]
   );
 
   // Append a directory or playlist to the existing queue (never clears existing queue!) and start playing
@@ -1097,6 +1440,58 @@ export function useMusicPlayer() {
       }
     },
     [queueTrackIds, showToast]
+  );
+
+  // Insert one or more tracks right after the currently playing track (Play Next / 插队)
+  const playNextTracks = useCallback(
+    (trackIds: string[]) => {
+      if (trackIds.length === 0) return;
+      const deduped = Array.from(new Set(trackIds)).filter((id) => id !== currentTrackId);
+      if (deduped.length === 0) {
+        showToast('该曲目正在播放中');
+        return;
+      }
+      const insertSet = new Set(deduped);
+
+      const insertAfterCurrent = (list: string[]): string[] => {
+        const cleaned = list.filter((id) => !insertSet.has(id));
+        if (!currentTrackId) return [...deduped, ...cleaned];
+        const idx = cleaned.indexOf(currentTrackId);
+        if (idx < 0) return [...deduped, ...cleaned];
+        return [...cleaned.slice(0, idx + 1), ...deduped, ...cleaned.slice(idx + 1)];
+      };
+
+      setQueueTrackIds((prev) => insertAfterCurrent(prev));
+      setShuffledIds((prev) => (prev.length > 0 ? insertAfterCurrent(prev) : prev));
+
+      if (deduped.length === 1) {
+        const title = trackMap.get(deduped[0])?.title || '所选曲目';
+        showToast(`已设为下一首播放：${title}`, 'success');
+      } else {
+        showToast(`已将 ${deduped.length} 首曲目设为下一首播放`, 'success');
+      }
+    },
+    [currentTrackId, trackMap, showToast]
+  );
+
+  // Drag-and-drop reorder within the active visible queue
+  const reorderQueue = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+      const move = (list: string[]): string[] => {
+        if (fromIndex >= list.length || toIndex >= list.length) return list;
+        const copy = [...list];
+        const [item] = copy.splice(fromIndex, 1);
+        copy.splice(toIndex, 0, item);
+        return copy;
+      };
+      if (playMode === 'shuffle') {
+        setShuffledIds((prev) => move(prev.length > 0 ? prev : queueTrackIds));
+      } else {
+        setQueueTrackIds((prev) => move(prev));
+      }
+    },
+    [playMode, queueTrackIds]
   );
 
   const collectTrackIdsForFolders = useCallback(
@@ -1189,12 +1584,53 @@ export function useMusicPlayer() {
     (nextId: SoundEffectId) => {
       setSoundEffect(nextId);
       soundEffectRef.current = nextId;
+      effectsEngineRef.current?.setCustomEq(customEqRef.current, audioElRef.current);
       effectsEngineRef.current?.setPreset(nextId, audioElRef.current);
-      const preset = getSoundEffectPreset(nextId);
+      const preset = getSoundEffectPreset(nextId, customEqRef.current);
       showToast(
         nextId === 'flat' ? '音效已切换：原声直出' : `音效已切换：${preset.name}`,
         'success'
       );
+    },
+    [showToast]
+  );
+
+  const updateCustomEq = useCallback((next: CustomEqSettings) => {
+    setCustomEq(next);
+    customEqRef.current = next;
+    effectsEngineRef.current?.setCustomEq(next, audioElRef.current);
+  }, []);
+
+  const toggleSpectrum = useCallback(() => {
+    setShowSpectrum((prev) => {
+      const next = !prev;
+      showSpectrumRef.current = next;
+      if (next && audioElRef.current && !audioElRef.current.paused) {
+        effectsEngineRef.current?.ensureConnected(audioElRef.current);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleBilingualLyrics = useCallback(() => {
+    setShowBilingualLyrics((prev) => !prev);
+  }, []);
+
+  const getFrequencyData = useCallback((target: Uint8Array<ArrayBuffer>) => {
+    return effectsEngineRef.current?.getFrequencyData(target) ?? false;
+  }, []);
+
+  const selectSleepTimer = useCallback(
+    (mode: SleepTimerMode) => {
+      setSleepTimerMode(mode);
+      sleepTimerModeRef.current = mode;
+      if (mode === 'off') {
+        showToast('已关闭睡眠定时');
+      } else if (mode === 'end-of-track') {
+        showToast('睡眠定时：播完当前曲后自动暂停', 'success');
+      } else {
+        showToast(`睡眠定时：${mode} 分钟后自动暂停`, 'success');
+      }
     },
     [showToast]
   );
@@ -1237,7 +1673,9 @@ export function useMusicPlayer() {
 
     if (audioEl.paused) {
       try {
-        if (soundEffectRef.current !== 'flat') {
+        if (soundEffectRef.current !== 'flat' || showSpectrumRef.current) {
+          effectsEngineRef.current?.ensureConnected(audioEl);
+          effectsEngineRef.current?.setCustomEq(customEqRef.current, audioEl);
           effectsEngineRef.current?.setPreset(soundEffectRef.current, audioEl);
         } else {
           effectsEngineRef.current?.resumeIfNeeded();
@@ -1263,6 +1701,15 @@ export function useMusicPlayer() {
   const playNext = useCallback(
     (fromAutoEnd = false) => {
       const audioEl = audioElRef.current;
+      if (fromAutoEnd && sleepTimerModeRef.current === 'end-of-track') {
+        if (audioEl) audioEl.pause();
+        setIsPlaying(false);
+        setSleepTimerMode('off');
+        sleepTimerModeRef.current = 'off';
+        showToast('本曲已播完，睡眠定时已自动暂停播放');
+        return;
+      }
+
       if (fromAutoEnd && playMode === 'repeat-one' && audioEl && currentTrackId) {
         audioEl.currentTime = 0;
         void audioEl.play();
@@ -1277,7 +1724,7 @@ export function useMusicPlayer() {
         void loadAndPlayTrack(nextId, true);
       }
     },
-    [playMode, activeOrderedQueue, currentTrackId, loadAndPlayTrack]
+    [playMode, activeOrderedQueue, currentTrackId, loadAndPlayTrack, showToast]
   );
 
   const playPrev = useCallback(() => {
@@ -1420,6 +1867,23 @@ export function useMusicPlayer() {
       // Some browsers restrict partial handlers
     }
   }, [currentTrack, getTrackCoverUrl, togglePlayPause, playPrev, playNext, seekTo]);
+
+  // Publish live lyrics state for the separate native Tauri desktop-lyrics window
+  useEffect(() => {
+    if (!isTauriRuntime() && !currentTrack) return;
+    publishDesktopLyricsState({
+      trackTitle: currentTrack?.title ?? '',
+      artist: currentTrack?.artist ?? '',
+      lines: parsedLyrics?.lines ?? [],
+      isSynced: Boolean(parsedLyrics?.isSynced),
+      currentTime,
+      duration: duration > 0 ? duration : currentTrack?.duration || 0,
+      isPlaying,
+      lyricOffsetSec: currentTrack?.lyricOffsetSec ?? 0,
+      showBilingual: showBilingualLyrics,
+      updatedAt: Date.now(),
+    });
+  }, [currentTrack, parsedLyrics, currentTime, duration, isPlaying, showBilingualLyrics]);
 
   // Playlist operations
   const createPlaylist = useCallback(
@@ -1795,13 +2259,14 @@ export function useMusicPlayer() {
     confirmPendingImport,
     relinkFromPendingScan,
     cancelPendingImport,
-    // Reconnect
+    // Reconnect & incremental refresh
     savedDirHandle,
     savedDirHandles,
     playableCount,
     isTrackPlayable,
     restoreSavedDirectoryAccess,
     relinkWithDirectoryPicker,
+    refreshMountedFolders,
     // Playback
     queueTrackIds,
     activeOrderedQueue,
@@ -1811,6 +2276,14 @@ export function useMusicPlayer() {
     playMode,
     soundEffect,
     changeSoundEffect,
+    customEq,
+    updateCustomEq,
+    showSpectrum,
+    toggleSpectrum,
+    getFrequencyData,
+    sleepTimerMode,
+    sleepTimerRemainingSec,
+    selectSleepTimer,
     isPlaying,
     currentTime,
     duration,
@@ -1820,8 +2293,10 @@ export function useMusicPlayer() {
     getTrackCoverUrl,
     playContextTracks,
     playSingleTrackAppend,
+    playNextTracks,
     enqueueTracks,
     enqueueFolders,
+    reorderQueue,
     removeFromQueue,
     removeManyFromQueue,
     removeFoldersFromQueue,
@@ -1838,6 +2313,9 @@ export function useMusicPlayer() {
     // Lyrics
     parsedLyrics,
     attachLyricFile,
+    adjustTrackLyricOffset,
+    showBilingualLyrics,
+    toggleBilingualLyrics,
     // Playlists
     createPlaylist,
     renamePlaylist,

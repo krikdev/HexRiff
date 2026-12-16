@@ -28,12 +28,24 @@ export function serializeLibraryToXml(library: LibraryIndex): string {
   }
   lines.push('  </ExcludedPaths>');
 
+  if (library.folderPaths && library.folderPaths.length > 0) {
+    lines.push('  <FolderPaths>');
+    for (const fp of library.folderPaths) {
+      lines.push(`    <Folder>${escapeXml(fp)}</Folder>`);
+    }
+    lines.push('  </FolderPaths>');
+  }
+
   lines.push('  <Tracks>');
   for (const t of library.tracks) {
+    const offsetAttr =
+      typeof t.lyricOffsetSec === 'number' && t.lyricOffsetSec !== 0
+        ? ` lyricOffset="${t.lyricOffsetSec.toFixed(2)}"`
+        : '';
     lines.push(
       `    <Track id="${escapeXml(t.id)}" format="${escapeXml(t.format)}" size="${
         t.size || 0
-      }" duration="${Number.isFinite(t.duration) ? t.duration.toFixed(2) : 0}">`
+      }" duration="${Number.isFinite(t.duration) ? t.duration.toFixed(2) : 0}"${offsetAttr}>`
     );
     lines.push(`      <RelativePath>${escapeXml(t.relativePath)}</RelativePath>`);
     lines.push(`      <FolderPath>${escapeXml(t.folderPath)}</FolderPath>`);
@@ -113,6 +125,16 @@ export function parseLibraryXml(xmlText: string): LibraryIndex {
     }
   }
 
+  const folderPaths: string[] = [];
+  const foldersContainer = root.getElementsByTagName('FolderPaths')[0];
+  if (foldersContainer) {
+    const folderNodes = foldersContainer.getElementsByTagName('Folder');
+    for (let i = 0; i < folderNodes.length; i++) {
+      const val = folderNodes[i].textContent?.trim();
+      if (val) folderPaths.push(val);
+    }
+  }
+
   const tracks: TrackMeta[] = [];
   const trackNodes = root.getElementsByTagName('Track');
   for (let i = 0; i < trackNodes.length; i++) {
@@ -123,6 +145,8 @@ export function parseLibraryXml(xmlText: string): LibraryIndex {
     const format = (node.getAttribute('format') || 'AUDIO') as AudioFormat;
     const size = parseInt(node.getAttribute('size') || '0', 10) || 0;
     const duration = parseFloat(node.getAttribute('duration') || '0') || 0;
+    const rawOffset = parseFloat(node.getAttribute('lyricOffset') || '0');
+    const lyricOffsetSec = Number.isFinite(rawOffset) && rawOffset !== 0 ? rawOffset : undefined;
     const lyricPath = getChildText(node, 'LyricPath') || undefined;
     const inlineLyrics = getChildText(node, 'InlineLyrics') || undefined;
     const staticCoverUrl = getChildText(node, 'StaticCoverUrl') || undefined;
@@ -140,6 +164,7 @@ export function parseLibraryXml(xmlText: string): LibraryIndex {
       duration,
       lyricPath,
       inlineLyrics,
+      lyricOffsetSec,
       staticCoverUrl,
     });
   }
@@ -178,6 +203,7 @@ export function parseLibraryXml(xmlText: string): LibraryIndex {
     importedAt,
     updatedAt,
     excludedPaths,
+    folderPaths: folderPaths.length > 0 ? folderPaths : undefined,
     tracks,
     playlists,
   };

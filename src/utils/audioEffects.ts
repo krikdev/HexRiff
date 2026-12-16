@@ -1,4 +1,4 @@
-import {SoundEffectId} from '../types/music';
+import {CustomEqSettings, SoundEffectId} from '../types/music';
 
 export interface SoundEffectPreset {
   id: SoundEffectId;
@@ -17,6 +17,11 @@ export interface SoundEffectPreset {
 
 export const EQ_BAND_FREQUENCIES = [60, 170, 500, 1500, 4500, 10000] as const;
 export const EQ_BAND_LABELS = ['60Hz', '170Hz', '500Hz', '1.5k', '4.5k', '10k'] as const;
+
+export const DEFAULT_CUSTOM_EQ: CustomEqSettings = {
+  gains: [0, 0, 0, 0, 0, 0],
+  reverbWet: 0,
+};
 
 export const SOUND_EFFECT_PRESETS: SoundEffectPreset[] = [
   {
@@ -119,16 +124,37 @@ export const SOUND_EFFECT_PRESETS: SoundEffectPreset[] = [
     reverbDecay: 1.4,
     outputGain: 0.88,
   },
+  {
+    id: 'custom',
+    name: '自定义 EQ',
+    shortName: '自定义',
+    description: '手动微调 6 段均衡与空间混响，适配个人耳机',
+    gains: [0, 0, 0, 0, 0, 0],
+    reverbWet: 0,
+    reverbDecay: 1.8,
+    outputGain: 0.92,
+  },
 ];
 
-export function getSoundEffectPreset(id: SoundEffectId): SoundEffectPreset {
+export function getSoundEffectPreset(
+  id: SoundEffectId,
+  customEq?: CustomEqSettings
+): SoundEffectPreset {
+  if (id === 'custom') {
+    const base = SOUND_EFFECT_PRESETS[SOUND_EFFECT_PRESETS.length - 1];
+    if (!customEq) return base;
+    const maxBoost = Math.max(0, ...customEq.gains);
+    const outputGain = maxBoost > 5 ? Math.max(0.82, 1 - maxBoost * 0.015) : 0.96;
+    return {
+      ...base,
+      gains: [...customEq.gains] as [number, number, number, number, number, number],
+      reverbWet: Math.max(0, Math.min(0.55, customEq.reverbWet)),
+      outputGain,
+    };
+  }
   return SOUND_EFFECT_PRESETS.find((p) => p.id === id) ?? SOUND_EFFECT_PRESETS[0];
 }
 
-/**
- * Generates a smooth stereo impulse response buffer for spatial reverb
- * without requiring any external audio asset downloads.
- */
 function createImpulseResponse(
   ctx: AudioContext,
   durationSec: number,
@@ -140,7 +166,6 @@ function createImpulseResponse(
 
   for (let ch = 0; ch < 2; ch++) {
     const data = impulse.getChannelData(ch);
-    // Slightly different early reflection smoothing per channel for wider stereo image
     let lp = 0;
     const damping = ch === 0 ? 0.55 : 0.48;
     for (let i = 0; i < length; i++) {
@@ -148,7 +173,6 @@ function createImpulseResponse(
       const env = Math.pow(1 - t, decayPower);
       const white = Math.random() * 2 - 1;
       lp = lp + damping * (white - lp);
-      // Soft pre-delay fade-in over first 14ms so transients stay punchy
       const fadeIn = Math.min(1, i / (sampleRate * 0.014));
       data[i] = lp * env * fadeIn * 0.65;
     }
@@ -157,8 +181,7 @@ function createImpulseResponse(
 }
 
 /**
- * Real-time Web Audio API 6-band EQ + Stereo Convolver Reverb + Limiter engine.
- * Lazily binds to an HTMLAudioElement on user gesture so browsers never suspend playback.
+ * Real-time Web Audio API 6-band EQ + Stereo Convolver Reverb + Limiter + FFT Analyser engine.
  */
 export class AudioEffectsEngine {
   private ctx: AudioContext | null = null;
@@ -170,8 +193,10 @@ export class AudioEffectsEngine {
   private convolver: ConvolverNode | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
+  private analyser: AnalyserNode | null = null;
   private irCache = new Map<string, AudioBuffer>();
   private currentPresetId: SoundEffectId = 'flat';
+  private customEq: CustomEqSettings = {...DEFAULT_CUSTOM_EQ, gains: [...DEFAULT_CUSTOM_EQ.gains]};
   private boundAudioEl: HTMLAudioElement | null = null;
 
   public ensureConnected(audioEl: HTMLAudioElement): boolean {
@@ -191,7 +216,6 @@ export class AudioEffectsEngine {
       const ctx = new AudioCtx();
       const source = ctx.createMediaElementSource(audioEl);
 
-      // Build 6-band EQ chain
       const filters = EQ_BAND_FREQUENCIES.map((freq, idx) => {
         const filter = ctx.createBiquadFilter();
         if (idx === 0) {
@@ -223,7 +247,6 @@ export class AudioEffectsEngine {
       const masterGain = ctx.createGain();
       masterGain.gain.value = 1;
 
-      // Subtle safety limiter prevents digital clipping on heavy bass boosts
       const compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value = -6;
       compressor.knee.value = 14;
@@ -231,14 +254,16 @@ export class AudioEffectsEngine {
       compressor.attack.value = 0.005;
       compressor.release.value = 0.14;
 
-      // Wire EQ chain
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.78;
+
       let tail: AudioNode = source;
       for (const f of filters) {
         tail.connect(f);
         tail = f;
       }
 
-      // Parallel Dry + Wet Spatial Reverb paths -> Master Gain -> Compressor -> Output
       tail.connect(dryGain);
       dryGain.connect(masterGain);
 
@@ -248,7 +273,8 @@ export class AudioEffectsEngine {
       wetGain.connect(masterGain);
 
       masterGain.connect(compressor);
-      compressor.connect(ctx.destination);
+      compressor.connect(analyser);
+      analyser.connect(ctx.destination);
 
       this.ctx = ctx;
       this.source = source;
@@ -259,6 +285,7 @@ export class AudioEffectsEngine {
       this.wetGain = wetGain;
       this.masterGain = masterGain;
       this.compressor = compressor;
+      this.analyser = analyser;
       this.boundAudioEl = audioEl;
 
       this.applyPresetNodes(this.currentPresetId);
@@ -277,6 +304,20 @@ export class AudioEffectsEngine {
     }
   }
 
+  public setCustomEq(customEq: CustomEqSettings, audioEl?: HTMLAudioElement | null): void {
+    this.customEq = {
+      gains: [...customEq.gains] as [number, number, number, number, number, number],
+      reverbWet: Math.max(0, Math.min(0.55, customEq.reverbWet)),
+    };
+    if (this.currentPresetId === 'custom') {
+      if (audioEl) this.ensureConnected(audioEl);
+      if (this.ctx) {
+        this.applyPresetNodes('custom');
+        this.resumeIfNeeded();
+      }
+    }
+  }
+
   public setPreset(presetId: SoundEffectId, audioEl?: HTMLAudioElement | null): void {
     this.currentPresetId = presetId;
     if (presetId !== 'flat' && audioEl) {
@@ -288,12 +329,22 @@ export class AudioEffectsEngine {
     }
   }
 
+  public getFrequencyData(target: Uint8Array<ArrayBuffer>): boolean {
+    if (!this.analyser || !this.ctx || this.ctx.state !== 'running') return false;
+    this.analyser.getByteFrequencyData(target);
+    return true;
+  }
+
+  public getFrequencyBinCount(): number {
+    return this.analyser ? this.analyser.frequencyBinCount : 64;
+  }
+
   private applyPresetNodes(presetId: SoundEffectId): void {
     if (!this.ctx || !this.dryGain || !this.wetGain || !this.masterGain || !this.convolver) return;
 
-    const preset = getSoundEffectPreset(presetId);
+    const preset = getSoundEffectPreset(presetId, this.customEq);
     const now = this.ctx.currentTime;
-    const ramp = 0.06;
+    const ramp = 0.05;
 
     this.filters.forEach((filter, idx) => {
       const targetGain = preset.gains[idx] ?? 0;
@@ -334,6 +385,7 @@ export class AudioEffectsEngine {
       this.wetGain?.disconnect();
       this.masterGain?.disconnect();
       this.compressor?.disconnect();
+      this.analyser?.disconnect();
       if (this.ctx && this.ctx.state !== 'closed') {
         void this.ctx.close();
       }
@@ -343,6 +395,7 @@ export class AudioEffectsEngine {
     this.ctx = null;
     this.source = null;
     this.filters = [];
+    this.analyser = null;
     this.irCache.clear();
     this.boundAudioEl = null;
   }

@@ -1,4 +1,5 @@
-import {LibraryIndex, PlayMode, SoundEffectId} from '../types/music';
+import {CustomEqSettings, LibraryIndex, PlayMode, SoundEffectId} from '../types/music';
+import {DEFAULT_CUSTOM_EQ} from './audioEffects';
 
 const DB_NAME = 'folio_local_music_db';
 const DB_VERSION = 1;
@@ -11,7 +12,11 @@ export interface UserPreferences {
   playMode: PlayMode;
   volume: number;
   lastTrackId: string | null;
+  lastTrackPosition: number;
   soundEffect: SoundEffectId;
+  customEq: CustomEqSettings;
+  showSpectrum: boolean;
+  showBilingualLyrics: boolean;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -137,12 +142,30 @@ const VALID_SOUND_EFFECTS = new Set<SoundEffectId>([
   'bass-boost',
   'vocal',
   'electronic',
+  'custom',
 ]);
 
 export async function loadPreferences(): Promise<UserPreferences> {
   const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
   const effect =
     saved?.soundEffect && VALID_SOUND_EFFECTS.has(saved.soundEffect) ? saved.soundEffect : 'flat';
+  const rawGains = saved?.customEq?.gains;
+  const validGains: [number, number, number, number, number, number] =
+    Array.isArray(rawGains) && rawGains.length === 6 && rawGains.every((n) => typeof n === 'number')
+      ? [
+          Math.max(-12, Math.min(12, rawGains[0])),
+          Math.max(-12, Math.min(12, rawGains[1])),
+          Math.max(-12, Math.min(12, rawGains[2])),
+          Math.max(-12, Math.min(12, rawGains[3])),
+          Math.max(-12, Math.min(12, rawGains[4])),
+          Math.max(-12, Math.min(12, rawGains[5])),
+        ]
+      : [...DEFAULT_CUSTOM_EQ.gains];
+  const reverbWet =
+    typeof saved?.customEq?.reverbWet === 'number'
+      ? Math.max(0, Math.min(0.55, saved.customEq.reverbWet))
+      : DEFAULT_CUSTOM_EQ.reverbWet;
+
   return {
     theme: saved?.theme === 'light' ? 'light' : 'dark',
     playMode:
@@ -151,7 +174,15 @@ export async function loadPreferences(): Promise<UserPreferences> {
         : 'repeat-all',
     volume: typeof saved?.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.85,
     lastTrackId: typeof saved?.lastTrackId === 'string' ? saved.lastTrackId : null,
+    lastTrackPosition:
+      typeof saved?.lastTrackPosition === 'number' && Number.isFinite(saved.lastTrackPosition)
+        ? Math.max(0, saved.lastTrackPosition)
+        : 0,
     soundEffect: effect,
+    customEq: {gains: validGains, reverbWet},
+    showSpectrum: typeof saved?.showSpectrum === 'boolean' ? saved.showSpectrum : true,
+    showBilingualLyrics:
+      typeof saved?.showBilingualLyrics === 'boolean' ? saved.showBilingualLyrics : true,
   };
 }
 
