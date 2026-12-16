@@ -7,12 +7,16 @@ import {
   PlayMode,
   RuntimeAudioSource,
   ScanResult,
+  SoundEffectId,
   TrackMeta,
 } from '../types/music';
+import {AudioEffectsEngine, getSoundEffectPreset} from '../utils/audioEffects';
 import {extractAudioTags, inferMetaFromPath} from '../utils/audioMetadata';
 import {createDemoBundle, DemoBundle} from '../utils/demoLibrary';
 import {
   buildFolderTreeFromTracks,
+  collectFolderTrackIds,
+  findFolderNode,
   pickAndScanDirectory,
   scanDirectoryHandle,
   scanFromFileList,
@@ -106,12 +110,15 @@ export function useMusicPlayer() {
 
   // Playback state
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const effectsEngineRef = useRef<AudioEffectsEngine | null>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
   const [queueTrackIds, setQueueTrackIds] = useState<string[]>([]);
   const [shuffledIds, setShuffledIds] = useState<string[]>([]);
   const [currentTrackId, setCurrentTrackId] = useState<string | null>(null);
   const [queueSourceLabel, setQueueSourceLabel] = useState<string>('');
   const [playMode, setPlayMode] = useState<PlayMode>('repeat-all');
+  const [soundEffect, setSoundEffect] = useState<SoundEffectId>('flat');
+  const soundEffectRef = useRef<SoundEffectId>('flat');
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -156,6 +163,8 @@ export function useMusicPlayer() {
       setTheme(prefs.theme);
       setPlayMode(prefs.playMode);
       setVolume(prefs.volume);
+      setSoundEffect(prefs.soundEffect);
+      soundEffectRef.current = prefs.soundEffect;
       if (savedLib) {
         setLibrary(savedLib);
         if (prefs.lastTrackId && savedLib.tracks.some((t) => t.id === prefs.lastTrackId)) {
@@ -226,8 +235,9 @@ export function useMusicPlayer() {
       playMode,
       volume,
       lastTrackId: currentTrackId,
+      soundEffect,
     });
-  }, [theme, playMode, volume, currentTrackId, isHydrating]);
+  }, [theme, playMode, volume, currentTrackId, soundEffect, isHydrating]);
 
   // Derived maps & folder tree
   const trackMap = useMemo(() => {
@@ -1006,6 +1016,11 @@ export function useMusicPlayer() {
         audioEl.load();
 
         if (autoPlay) {
+          if (soundEffectRef.current !== 'flat') {
+            effectsEngineRef.current?.setPreset(soundEffectRef.current, audioEl);
+          } else {
+            effectsEngineRef.current?.resumeIfNeeded();
+          }
           await audioEl.play();
           setIsPlaying(true);
         } else {
@@ -1084,6 +1099,51 @@ export function useMusicPlayer() {
     [queueTrackIds, showToast]
   );
 
+  const collectTrackIdsForFolders = useCallback(
+    (folderPaths: string[]): string[] => {
+      if (!folderTree || folderPaths.length === 0) return [];
+      const seen = new Set<string>();
+      const ordered: string[] = [];
+      for (const fp of folderPaths) {
+        const node = findFolderNode(folderTree, fp);
+        if (!node) continue;
+        const ids = collectFolderTrackIds(node, true);
+        for (const id of ids) {
+          if (!seen.has(id)) {
+            seen.add(id);
+            ordered.push(id);
+          }
+        }
+      }
+      return ordered;
+    },
+    [folderTree]
+  );
+
+  const enqueueFolders = useCallback(
+    (folderPaths: string[]) => {
+      if (folderPaths.length === 0) return;
+      const ids = collectTrackIdsForFolders(folderPaths);
+      if (ids.length === 0) {
+        showToast('所选目录下没有可加入的曲目', 'warning');
+        return;
+      }
+      const existing = new Set(queueTrackIds);
+      const additions = ids.filter((id) => !existing.has(id));
+      if (additions.length > 0) {
+        setQueueTrackIds((prev) => [...prev, ...additions]);
+        setShuffledIds((prevShuf) => [...prevShuf, ...additions]);
+        showToast(
+          `已将 ${folderPaths.length} 个目录下的 ${additions.length} 首曲目加入播放队列`,
+          'success'
+        );
+      } else {
+        showToast('所选目录下的曲目已在播放队列中');
+      }
+    },
+    [collectTrackIdsForFolders, queueTrackIds, showToast]
+  );
+
   const removeFromQueue = useCallback((trackId: string) => {
     setQueueTrackIds((prev) => prev.filter((id) => id !== trackId));
     setShuffledIds((prev) => prev.filter((id) => id !== trackId));
@@ -1108,6 +1168,35 @@ export function useMusicPlayer() {
       showToast(`已从播放队列移除 ${trackIds.length} 首曲目`);
     },
     [currentTrackId, showToast]
+  );
+
+  const removeFoldersFromQueue = useCallback(
+    (folderPaths: string[]) => {
+      if (folderPaths.length === 0) return;
+      const ids = collectTrackIdsForFolders(folderPaths);
+      const idSet = new Set(ids);
+      const present = queueTrackIds.filter((id) => idSet.has(id));
+      if (present.length === 0) {
+        showToast('所选目录下暂无歌曲在播放队列中');
+        return;
+      }
+      removeManyFromQueue(present);
+    },
+    [collectTrackIdsForFolders, queueTrackIds, removeManyFromQueue, showToast]
+  );
+
+  const changeSoundEffect = useCallback(
+    (nextId: SoundEffectId) => {
+      setSoundEffect(nextId);
+      soundEffectRef.current = nextId;
+      effectsEngineRef.current?.setPreset(nextId, audioElRef.current);
+      const preset = getSoundEffectPreset(nextId);
+      showToast(
+        nextId === 'flat' ? '音效已切换：原声直出' : `音效已切换：${preset.name}`,
+        'success'
+      );
+    },
+    [showToast]
   );
 
   const clearQueue = useCallback(() => {
@@ -1148,6 +1237,11 @@ export function useMusicPlayer() {
 
     if (audioEl.paused) {
       try {
+        if (soundEffectRef.current !== 'flat') {
+          effectsEngineRef.current?.setPreset(soundEffectRef.current, audioEl);
+        } else {
+          effectsEngineRef.current?.resumeIfNeeded();
+        }
         await audioEl.play();
         setIsPlaying(true);
       } catch {
@@ -1243,14 +1337,18 @@ export function useMusicPlayer() {
     });
   }, [volume]);
 
-  // Bind audio element events
+  // Bind audio element events & Web Audio effects engine lifecycle
   useEffect(() => {
     const el = new Audio();
     el.preload = 'metadata';
     audioElRef.current = el;
+    const engine = new AudioEffectsEngine();
+    effectsEngineRef.current = engine;
 
     return () => {
       el.pause();
+      engine.dispose();
+      effectsEngineRef.current = null;
       if (activeObjectUrlRef.current) {
         URL.revokeObjectURL(activeObjectUrlRef.current);
       }
@@ -1711,6 +1809,8 @@ export function useMusicPlayer() {
     currentTrackId,
     currentTrack,
     playMode,
+    soundEffect,
+    changeSoundEffect,
     isPlaying,
     currentTime,
     duration,
@@ -1721,8 +1821,10 @@ export function useMusicPlayer() {
     playContextTracks,
     playSingleTrackAppend,
     enqueueTracks,
+    enqueueFolders,
     removeFromQueue,
     removeManyFromQueue,
+    removeFoldersFromQueue,
     clearQueue,
     togglePlayPause,
     playNext,

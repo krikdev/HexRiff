@@ -2,6 +2,18 @@ export type AudioFormat = 'MP3' | 'FLAC' | 'WAV' | 'M4A' | 'AAC' | 'OGG' | 'OPUS
 
 export type PlayMode = 'repeat-all' | 'shuffle' | 'repeat-one';
 
+export type SoundEffectId =
+  | 'flat'
+  | 'heavy-metal'
+  | 'industrial-metal'
+  | 'pop'
+  | 'classical'
+  | 'concert'
+  | 'reverb-space'
+  | 'bass-boost'
+  | 'vocal'
+  | 'electronic';
+
 export interface TrackMeta {
   /** Stable identifier derived from normalized relative path */
   id: string;

@@ -303,6 +303,8 @@ export default function App() {
                   selectedPath={activeView.type === 'folder' ? activeView.path : ''}
                   isFolderViewActive={activeView.type === 'folder'}
                   onSelectFolder={(path) => setActiveView({type: 'folder', path})}
+                  onEnqueueFolders={player.enqueueFolders}
+                  onRemoveFoldersFromQueue={player.removeFoldersFromQueue}
                   onDeleteFolders={handleDeleteFolders}
                 />
               ) : (
@@ -622,6 +624,8 @@ export default function App() {
                 onPlayTracks={player.playContextTracks}
                 onPlaySingleTrack={player.playSingleTrackAppend}
                 onEnqueueTracks={player.enqueueTracks}
+                onEnqueueFolders={player.enqueueFolders}
+                onRemoveFoldersFromQueue={player.removeFoldersFromQueue}
                 onOpenAddToPlaylist={(trackIds) =>
                   setPlaylistModalState({open: true, mode: 'add-tracks', trackIds})
                 }
@@ -729,6 +733,8 @@ export default function App() {
         currentTime={player.currentTime}
         duration={player.duration}
         playMode={player.playMode}
+        soundEffect={player.soundEffect}
+        onChangeSoundEffect={player.changeSoundEffect}
         volume={player.volume}
         isMuted={player.isMuted}
         parsedLyrics={player.parsedLyrics}

@@ -6,7 +6,7 @@
 
 ## 1. 已知代码债与待修细节（P0 / 建议优先处理）
 
-- [ ] **补全重置曲库时的句柄清理**：`src/utils/localStore.ts` 中 `clearSavedLibrary()` 目前仅删除了旧键 `rootDirectory`，未同步删除新键 `directoryHandlesMap`。重置曲库后重新刷新页面可能会读取到残留的旧目录句柄映射。
+- [x] **补全重置曲库时的句柄清理**：已于 `v0.9.0` 在 `clearSavedLibrary()` 中同步清理 `directoryHandlesMap`。
 - [ ] **XML 导出持久化 `folderPaths`**：目前 JSON 序列化已包含 `folderPaths`（用于保留删除曲目后的空目录），但 `src/utils/librarySerializer.ts` 的 `serializeLibraryToXml` / `parseLibraryXml` 尚未读写 `<FolderPaths>` 节点，跨端使用 XML 同步时纯空目录无法还原。
 - [x] **清理 `package.json` 模板残留**：已于 `v0.8.2` 更新 `name` 为 `"hexriff"` 并移除未使用的模板依赖（含冲突的 `esbuild@^0.25.0`）。
 - [ ] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）**：当前单文件超过 1700 行，耦合了音频播放引擎、队列洗牌、多目录扫描/重连、歌单管理、XML/JSON 同步与 Toast 通知。建议拆分为 `useAudioEngine`、`useLibraryStore`、`usePlaybackQueue`、`useLibrarySync` 等独立子 Hook 以提升可维护性。
@@ -20,7 +20,7 @@
 - [ ] **桌面端全局快捷键**：支持空格播放/暂停、`←/→` 快退/快进、`Cmd/Ctrl + ←/→` 上下曲、`↑/↓` 调音量、`M` 静音（需自动忽略输入框聚焦态）。
 - [ ] **歌词时间轴偏移微调（Offset）**：为存在轻微音画不同步的 `.lrc` 文件提供单曲级 `±0.5s` / `±0.2s` 偏移调节并随索引保存。
 - [ ] **播放队列拖拽排序**：支持在桌面/移动端队列面板中拖拽调整待播顺序与「下一首播放（Play Next）」快捷插队。
-- [ ] **Web Audio 均衡器（EQ）**：基于 `AudioContext` + `BiquadFilterNode` 提供多段均衡器与预设（含针对 Heavy Metal / Industrial Metal 优化的吉他中高频与低频下潜预设）。
+- [x] **Web Audio 均衡器与音效预设**：已于 `v0.9.0` 基于 `AudioContext` + 6 段 `BiquadFilterNode` + 立体声 `ConvolverNode` 混响实现 10 种实时音效（含重金属、工业金属、古典、音乐会、混响空间等）。
 - [ ] **双语歌词在底栏词与桌面歌词中的可选展示**：目前 `BottomLyricMarquee` 与 `FloatingLyricsOverlay` 展示主行 `line.texts[0]`，后续可增加开关决定是否附带翻译副行 `line.texts[1]`。
 
 ### 曲库与大数据量性能

@@ -18,7 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {useDesktopLyrics} from '../hooks/useDesktopLyrics';
-import {ParsedLyrics, PlayMode, TrackMeta} from '../types/music';
+import {ParsedLyrics, PlayMode, SoundEffectId, TrackMeta} from '../types/music';
 import {formatDuration} from '../utils/audioMetadata';
 import {findActiveLyricIndex} from '../utils/lrcParser';
 import {BottomLyricMarquee} from './BottomLyricMarquee';
@@ -26,6 +26,7 @@ import {CoverArt} from './CoverArt';
 import {FloatingLyricsOverlay} from './FloatingLyricsOverlay';
 import {LyricsPanel} from './LyricsPanel';
 import {QueuePanel} from './QueuePanel';
+import {SoundEffectSelector} from './SoundEffectSelector';
 
 interface PlayerBarProps {
   currentTrack: TrackMeta | null;
@@ -34,6 +35,8 @@ interface PlayerBarProps {
   currentTime: number;
   duration: number;
   playMode: PlayMode;
+  soundEffect: SoundEffectId;
+  onChangeSoundEffect: (id: SoundEffectId) => void;
   volume: number;
   isMuted: boolean;
   parsedLyrics: ParsedLyrics | null;
@@ -77,6 +80,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   currentTime,
   duration,
   playMode,
+  soundEffect,
+  onChangeSoundEffect,
   volume,
   isMuted,
   parsedLyrics,
@@ -292,8 +297,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             </div>
           </div>
 
-          {/* Right: Bottom Lyric toggle, Desktop Floating Lyrics, Side Lyrics, Queue, Volume */}
+          {/* Right: Sound Effects, Bottom Lyric toggle, Desktop Floating Lyrics, Side Lyrics, Queue, Volume */}
           <div className="flex items-center justify-end gap-1.5 shrink-0">
+            <SoundEffectSelector
+              value={soundEffect}
+              onChange={onChangeSoundEffect}
+              variant="desktop"
+            />
             <button
               type="button"
               onClick={() => {
@@ -536,6 +546,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400 max-w-full truncate">
                   {currentTrack.artist} · {currentTrack.album}
                 </p>
+                <div className="mt-2.5">
+                  <SoundEffectSelector
+                    value={soundEffect}
+                    onChange={onChangeSoundEffect}
+                    variant="mobile"
+                  />
+                </div>
                 <FloatingLyricsOverlay
                   visible
                   variant="mobile"

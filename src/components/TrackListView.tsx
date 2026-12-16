@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CornerDownRight,
   Folder,
+  ListMinus,
   ListPlus,
   Pencil,
   Play,
@@ -31,6 +32,8 @@ interface TrackListViewProps {
   onPlayTracks: (trackIds: string[], startTrackId?: string, sourceLabel?: string) => void;
   onPlaySingleTrack: (trackId: string) => void;
   onEnqueueTracks: (trackIds: string[]) => void;
+  onEnqueueFolders: (folderPaths: string[]) => void;
+  onRemoveFoldersFromQueue: (folderPaths: string[]) => void;
   onOpenAddToPlaylist: (trackIds: string[]) => void;
   onRenamePlaylist: (playlistId: string, nextName: string) => void;
   onDeletePlaylist: (playlistId: string) => void;
@@ -54,6 +57,8 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
   onPlayTracks,
   onPlaySingleTrack,
   onEnqueueTracks,
+  onEnqueueFolders,
+  onRemoveFoldersFromQueue,
   onOpenAddToPlaylist,
   onRenamePlaylist,
   onDeletePlaylist,
@@ -200,154 +205,91 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
   return (
     <div className="relative flex flex-col h-full min-h-0">
       {/* Contextual Header & Actions */}
-      <div className="px-4 sm:px-7 pt-5 pb-4 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0 space-y-3.5">
-        {/* Breadcrumbs in Folder View */}
-        {viewKind === 'folder' && breadcrumbs.length > 0 && (
-          <nav
-            aria-label="目录路径"
-            className="flex items-center gap-1 text-xs text-neutral-500 dark:text-neutral-400 overflow-x-auto pb-0.5"
-          >
-            {breadcrumbs.map((bc, idx) => (
-              <React.Fragment key={bc.path || '__root__'}>
-                {idx > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />}
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearSelection();
-                    onNavigateFolder(bc.path);
-                  }}
-                  className={`whitespace-nowrap transition-colors hover:text-[#111318] dark:hover:text-white ${
-                    idx === breadcrumbs.length - 1
-                      ? 'font-medium text-[#111318] dark:text-neutral-200'
-                      : ''
-                  }`}
-                >
-                  {bc.label}
-                </button>
-              </React.Fragment>
-            ))}
-          </nav>
-        )}
-
-        {/* Title row */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            {viewKind === 'playlist' && playlist && isRenaming ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (renameDraft.trim()) {
-                    onRenamePlaylist(playlist.id, renameDraft.trim());
-                  }
-                  setIsRenaming(false);
-                }}
-                className="flex items-center gap-2 max-w-md"
+      <div className="px-4 sm:px-6 pt-3.5 pb-3 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0 space-y-2.5">
+        {viewKind === 'folder' && folderNode ? (
+          <>
+            {/* Row 1: Dedicated full-width Breadcrumbs */}
+            {breadcrumbs.length > 0 && (
+              <nav
+                aria-label="目录路径"
+                className="flex items-center gap-1 text-sm text-neutral-500 dark:text-neutral-400 overflow-x-auto w-full py-0.5"
               >
-                <input
-                  type="text"
-                  autoFocus
-                  value={renameDraft}
-                  onChange={(e) => setRenameDraft(e.target.value)}
-                  className="h-9 px-3 rounded-lg bg-black/[0.04] dark:bg-[#0B0C0F] border border-[#D94A2B] dark:border-[#E85D3F] text-base font-semibold text-[#111318] dark:text-white flex-1 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="h-9 px-3 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium whitespace-nowrap"
-                >
-                  保存
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsRenaming(false)}
-                  className="h-9 px-2.5 rounded-lg text-xs text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
-                >
-                  取消
-                </button>
-              </form>
-            ) : (
-              <h1 className="text-xl sm:text-2xl font-semibold text-[#111318] dark:text-white tracking-tight truncate">
-                {contextTitle}
-              </h1>
+                {breadcrumbs.map((bc, idx) => (
+                  <React.Fragment key={bc.path || '__root__'}>
+                    {idx > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearSelection();
+                        onNavigateFolder(bc.path);
+                      }}
+                      className={`whitespace-nowrap transition-colors hover:text-[#111318] dark:hover:text-white ${
+                        idx === breadcrumbs.length - 1
+                          ? 'font-semibold text-[#111318] dark:text-white'
+                          : ''
+                      }`}
+                    >
+                      {bc.label}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </nav>
             )}
 
-            <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono-num">
-              {viewKind === 'folder' && folderNode ? (
-                <>
-                  <span>本目录 {folderNode.trackIds.length} 首</span>
-                  {hasSubfolders && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>含子目录共 {folderNode.totalTrackCount} 首</span>
-                    </>
-                  )}
-                  <span aria-hidden="true">·</span>
-                  <span>{formatFileSize(folderNode.totalSize)}</span>
-                </>
-              ) : (
-                <>
-                  <span>本地歌单</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{directTracks.length} 首曲目</span>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Primary Play (Append to Queue) & Folder / Playlist Actions */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {viewKind === 'folder' && folderNode ? (
-              <>
-                {folderNode.trackIds.length > 0 && (
+            {/* Row 2: Search Box (left) + Primary Actions (right) */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-0 sm:max-w-md">
+                <Search className="w-4 h-4 text-neutral-400 absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索曲目..."
+                  className="w-full h-9 pl-8 sm:pl-9 pr-7 sm:pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-xs sm:text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
+                />
+                {searchQuery && (
                   <button
                     type="button"
-                    onClick={() =>
-                      onPlayTracks(folderNode.trackIds, folderNode.trackIds[0], folderNode.name)
-                    }
-                    title="追加本目录歌曲到播放队列并播放"
-                    className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="清空搜索"
+                    className="absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-white"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>播放本目录</span>
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
-                {hasSubfolders && recursiveFolderTrackIds.length > 0 && (
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {recursiveFolderTrackIds.length > 0 && (
                   <button
                     type="button"
                     onClick={() =>
-                      onPlayTracks(
-                        recursiveFolderTrackIds,
-                        recursiveFolderTrackIds[0],
-                        `${folderNode.name}（含子目录）`
-                      )
+                      onPlayTracks(recursiveFolderTrackIds, recursiveFolderTrackIds[0], folderNode.name)
                     }
-                    title="追加本目录及子目录歌曲到播放队列并播放"
-                    className={`h-10 px-4 rounded-lg text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
-                      folderNode.trackIds.length === 0
-                        ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white hover:opacity-90'
-                        : 'border border-black/10 dark:border-white/10 text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                    }`}
+                    title="追加当前目录及子目录全部歌曲到播放队列并播放"
+                    className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>含子目录播放</span>
+                    <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                    <span>播放全部</span>
                   </button>
                 )}
                 {folderNode.path !== '' &&
                   (confirmDeleteFolderPath === folderNode.path ? (
-                    <div className="inline-flex items-center gap-1.5">
+                    <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setConfirmDeleteFolderPath(null);
                           onDeleteFolders([folderNode.path]);
                         }}
-                        className="h-10 px-3 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors whitespace-nowrap"
+                        className="h-9 px-2.5 rounded-lg bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors whitespace-nowrap"
                       >
-                        确认移除整个目录
+                        确认
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteFolderPath(null)}
-                        className="h-10 px-2.5 rounded-lg border border-black/10 dark:border-white/10 text-xs text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] whitespace-nowrap"
+                        className="h-9 px-2 rounded-lg border border-black/10 dark:border-white/10 text-xs text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] whitespace-nowrap"
                       >
                         取消
                       </button>
@@ -357,16 +299,66 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteFolderPath(folderNode.path)}
                       title={`从曲库移除目录「${folderNode.name}」（本地原文件不受影响）`}
-                      className="h-10 px-3 rounded-lg border border-black/10 dark:border-white/10 inline-flex items-center gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-red-500 hover:border-red-500/40 transition-colors whitespace-nowrap"
+                      className="h-9 px-2.5 rounded-lg border border-black/10 dark:border-white/10 inline-flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-red-500 hover:border-red-500/40 transition-colors whitespace-nowrap"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
                       <span>移除目录</span>
                     </button>
                   ))}
-              </>
-            ) : (
-              playlist && (
-                <>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* Playlist Header */
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {playlist && isRenaming ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (renameDraft.trim()) {
+                        onRenamePlaylist(playlist.id, renameDraft.trim());
+                      }
+                      setIsRenaming(false);
+                    }}
+                    className="flex items-center gap-2 max-w-md"
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      className="h-9 px-3 rounded-lg bg-black/[0.04] dark:bg-[#0B0C0F] border border-[#D94A2B] dark:border-[#E85D3F] text-base font-semibold text-[#111318] dark:text-white flex-1 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="h-9 px-3 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium whitespace-nowrap"
+                    >
+                      保存
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRenaming(false)}
+                      className="h-9 px-2.5 rounded-lg text-xs text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                    >
+                      取消
+                    </button>
+                  </form>
+                ) : (
+                  <h1 className="text-xl sm:text-2xl font-semibold text-[#111318] dark:text-white tracking-tight truncate">
+                    {contextTitle}
+                  </h1>
+                )}
+                <div className="mt-0.5 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 font-mono-num">
+                  <span>本地歌单</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{directTracks.length} 首曲目</span>
+                </div>
+              </div>
+
+              {playlist && (
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     disabled={directTracks.length === 0}
@@ -377,10 +369,10 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         playlist.name
                       )
                     }
-                    className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap"
+                    className="h-9 px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap"
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>播放歌单</span>
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>播放全部</span>
                   </button>
                   <button
                     type="button"
@@ -389,7 +381,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       setIsRenaming(true);
                     }}
                     aria-label="重命名歌单"
-                    className="h-10 w-10 rounded-lg border border-black/10 dark:border-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                    className="h-9 w-9 rounded-lg border border-black/10 dark:border-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -397,55 +389,55 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                     type="button"
                     onClick={() => onDeletePlaylist(playlist.id)}
                     aria-label="删除歌单"
-                    className="h-10 w-10 rounded-lg border border-black/10 dark:border-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:text-red-500 hover:border-red-500/40 transition-colors"
+                    className="h-9 w-9 rounded-lg border border-black/10 dark:border-white/10 flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:text-red-500 hover:border-red-500/40 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
-                </>
-              )
-            )}
-          </div>
-        </div>
+                </div>
+              )}
+            </div>
 
-        {/* Search Bar */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={viewKind === 'folder' ? '搜索本目录及子目录曲目...' : '搜索歌单内曲目...'}
-              className="w-full h-9 pl-9 pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="清空搜索"
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-white"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-          <span className="hidden sm:inline text-xs text-neutral-400 dark:text-neutral-500 whitespace-nowrap">
-            双击单曲仅追加并播放该曲
-          </span>
-        </div>
+            {/* Playlist Search Bar */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索歌单内曲目..."
+                  className="w-full h-9 pl-9 pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="清空搜索"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <span className="hidden sm:inline text-xs text-neutral-400 dark:text-neutral-500 whitespace-nowrap">
+                双击单曲仅追加并播放该曲
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Scrollable Content: Subfolders + Track Table */}
-      <div className="flex-1 overflow-y-auto px-2 sm:px-5 py-3 pb-36">
-        {/* Subfolder entries with batch select & delete (works on both Desktop & iPhone) */}
+      <div className="flex-1 overflow-y-auto px-2 sm:px-5 pb-36">
+        {/* Subfolder entries with batch select & queue/delete actions (clean wide rows, no right action buttons) */}
         {viewKind === 'folder' && filteredSubfolders.length > 0 && (
-          <div className="mb-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
-              <div className="flex items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
+          <div className="pt-3 mb-4">
+            <div className="flex items-center justify-between gap-2 px-2 pb-2">
+              <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400 shrink-0">
                 <button
                   type="button"
                   onClick={toggleSelectAllSubfolders}
-                  className="inline-flex items-center gap-2 hover:text-[#111318] dark:hover:text-white transition-colors"
+                  className="inline-flex items-center gap-2 hover:text-[#111318] dark:hover:text-white transition-colors whitespace-nowrap"
                 >
                   <span
                     className={`w-[16px] h-[16px] rounded-[4px] border flex items-center justify-center transition-colors ${
@@ -457,13 +449,37 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                     {allSubfoldersSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                   </span>
                   <span className="font-medium">
-                    子目录 ({filteredSubfolders.length})
+                    {allSubfoldersSelected ? '取消' : `子目录 (${filteredSubfolders.length})`}
                   </span>
                 </button>
               </div>
 
               {selectedFolderPaths.size > 0 && (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-1.5 text-xs shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onEnqueueFolders(Array.from(selectedFolderPaths));
+                      setSelectedFolderPaths(new Set());
+                    }}
+                    title="批量将已选目录下的歌曲追加到播放队列（不打断当前播放）"
+                    className="h-7 px-2.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] text-white font-medium inline-flex items-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+                  >
+                    <ListPlus className="w-3.5 h-3.5" />
+                    <span>入队</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRemoveFoldersFromQueue(Array.from(selectedFolderPaths));
+                      setSelectedFolderPaths(new Set());
+                    }}
+                    title="批量从当前播放队列移除已选目录下的歌曲"
+                    className="h-7 px-2.5 rounded-md bg-black/[0.06] dark:bg-white/[0.08] text-[#111318] dark:text-neutral-100 font-medium inline-flex items-center gap-1 hover:bg-black/[0.1] dark:hover:bg-white/[0.14] transition-colors whitespace-nowrap"
+                  >
+                    <ListMinus className="w-3.5 h-3.5" />
+                    <span>出队</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -474,26 +490,27 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                     className="h-7 px-2.5 rounded-md bg-red-600 text-white font-medium inline-flex items-center gap-1 hover:bg-red-700 transition-colors whitespace-nowrap"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>删除已选目录 ({selectedFolderPaths.size})</span>
+                    <span>删除</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedFolderPaths(new Set())}
-                    className="text-neutral-500 hover:text-neutral-900 dark:hover:text-white px-1"
+                    aria-label="取消选择目录"
+                    className="w-6 h-6 flex items-center justify-center rounded text-neutral-400 hover:text-[#111318] dark:hover:text-white"
                   >
-                    取消
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 2xl:grid-cols-2 gap-2">
               {filteredSubfolders.map((sub) => {
                 const isFolderChecked = selectedFolderPaths.has(sub.path);
                 return (
                   <div
                     key={sub.path}
-                    className={`group flex items-center justify-between gap-1.5 px-2.5 py-2.5 rounded-xl border transition-colors min-h-[54px] ${
+                    className={`group flex items-center gap-2 px-2.5 py-2.5 rounded-xl border transition-colors min-h-[52px] ${
                       isFolderChecked
                         ? 'border-[#D94A2B]/50 dark:border-[#E85D3F]/50 bg-[#D94A2B]/[0.04] dark:bg-[#E85D3F]/[0.07]'
                         : 'border-black/[0.07] dark:border-white/[0.07] bg-white dark:bg-[#13151B] hover:border-black/15 dark:hover:border-white/15'
@@ -525,59 +542,23 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         clearSelection();
                         onNavigateFolder(sub.path);
                       }}
-                      className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
+                      className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pr-1"
                     >
-                      <Folder className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#111318] dark:text-neutral-100 truncate">
-                          {sub.name}
-                        </p>
-                        <p className="text-xs text-neutral-500 dark:text-neutral-400 font-mono-num">
-                          {sub.totalTrackCount} 首 · {formatFileSize(sub.totalSize)}
-                        </p>
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <Folder className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-[#111318] dark:text-neutral-100 truncate">
+                            {sub.name}
+                          </p>
+                          <p className="sm:hidden text-xs text-neutral-500 dark:text-neutral-400 font-mono-num">
+                            {sub.totalTrackCount} 首 · {formatFileSize(sub.totalSize)}
+                          </p>
+                        </div>
                       </div>
+                      <span className="hidden sm:inline text-xs text-neutral-500 dark:text-neutral-400 font-mono-num whitespace-nowrap shrink-0">
+                        {sub.totalTrackCount} 首 · {formatFileSize(sub.totalSize)}
+                      </span>
                     </button>
-
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const ids = collectFolderTrackIds(sub, true);
-                          onPlayTracks(ids, ids[0], sub.name);
-                        }}
-                        title={`追加并播放 ${sub.name}`}
-                        aria-label={`追加并播放目录 ${sub.name}`}
-                        className="w-9 h-9 rounded-lg flex items-center justify-center text-neutral-500 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
-                      >
-                        <Play className="w-4 h-4 fill-current" />
-                      </button>
-                      {confirmDeleteFolderPath === sub.path ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmDeleteFolderPath(null);
-                            onDeleteFolders([sub.path]);
-                          }}
-                          className="h-8 px-2.5 rounded-md bg-red-600 text-white text-xs font-medium hover:bg-red-700 transition-colors whitespace-nowrap"
-                        >
-                          确认移除
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmDeleteFolderPath(sub.path);
-                          }}
-                          title={`从曲库移除目录「${sub.name}」（本地原文件不受影响）`}
-                          aria-label={`移除目录 ${sub.name}`}
-                          className="w-9 h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
                   </div>
                 );
               })}
@@ -588,15 +569,15 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
         {/* Tracks section (checkboxes always visible by default) */}
         {filteredTracks.length > 0 ? (
           <div>
-            {/* Compact header bar with permanent Select All checkbox */}
-            <div className="flex items-center justify-between px-2 sm:px-3 py-1.5 mb-1 border-b border-black/[0.06] dark:border-white/[0.06] text-xs text-neutral-500 dark:text-neutral-400">
+            {/* Flush sticky header bar (no top gap, single-row compact actions) */}
+            <div className="sticky top-0 z-10 -mx-2 sm:-mx-5 px-4 sm:px-8 py-2.5 mb-1 border-b border-black/[0.06] dark:border-white/[0.06] bg-[#F7F7F8] dark:bg-[#0B0C0F] flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <button
                 type="button"
                 onClick={toggleSelectAll}
-                className="inline-flex items-center gap-2.5 py-1 hover:text-[#111318] dark:hover:text-white transition-colors"
+                className="inline-flex items-center gap-2 py-0.5 hover:text-[#111318] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
                 <span
-                  className={`w-[17px] h-[17px] rounded-[4px] border flex items-center justify-center transition-colors ${
+                  className={`w-[17px] h-[17px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 ${
                     allVisibleSelected
                       ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
                       : 'border-neutral-400 dark:border-neutral-600'
@@ -604,14 +585,41 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                 >
                   {allVisibleSelected && <Check className="w-3 h-3 stroke-[2.8]" />}
                 </span>
-                <span>{allVisibleSelected ? '取消全选' : `全选 (${filteredTracks.length})`}</span>
+                <span>
+                  {allVisibleSelected
+                    ? '取消'
+                    : selectedIds.size > 0
+                    ? `已选 ${selectedIds.size}`
+                    : `全选 (${filteredTracks.length})`}
+                </span>
               </button>
 
               {selectedIds.size > 0 && (
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono-num text-[#D94A2B] dark:text-[#E85D3F]">
-                    已选 {selectedIds.size} 首
-                  </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenAddToPlaylist(Array.from(selectedIds));
+                      clearSelection();
+                    }}
+                    title="将已选歌曲加入歌单"
+                    className="h-7 px-2.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1 transition-opacity whitespace-nowrap"
+                  >
+                    <ListPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>入单</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onEnqueueTracks(Array.from(selectedIds));
+                      clearSelection();
+                    }}
+                    title="将已选歌曲追加到播放队列"
+                    className="h-7 px-2.5 rounded-md bg-black/[0.06] dark:bg-white/[0.09] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] text-[#111318] dark:text-neutral-100 text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  >
+                    <CornerDownRight className="w-3.5 h-3.5 shrink-0" />
+                    <span>入队</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -623,10 +631,23 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       }
                       clearSelection();
                     }}
+                    title={
+                      viewKind === 'playlist'
+                        ? '批量从当前歌单移除所选曲目'
+                        : '从曲库批量移除所选曲目（本地原文件不受影响）'
+                    }
                     className="h-7 px-2.5 rounded-md bg-red-600/90 hover:bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                   >
-                    <Trash2 className="w-3 h-3" />
-                    <span>{viewKind === 'playlist' ? '移出歌单' : '删除已选歌曲'}</span>
+                    <Trash2 className="w-3 h-3 shrink-0" />
+                    <span>{viewKind === 'playlist' ? '移出' : '删除'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    aria-label="取消选择"
+                    className="w-6 h-6 flex items-center justify-center rounded-md text-neutral-400 hover:text-[#111318] dark:hover:text-white shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               )}
@@ -826,66 +847,6 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
           )
         )}
       </div>
-
-      {/* Floating Batch Action Bar whenever >= 1 tracks are checked */}
-      {selectedIds.size > 0 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-[#181B24] dark:bg-[#1E222E] text-white border border-white/12 shadow-2xl max-w-[95%]">
-          <span className="text-xs font-mono-num text-neutral-300 whitespace-nowrap">
-            已选 {selectedIds.size} 首
-          </span>
-          <span className="w-px h-4 bg-white/15 hidden sm:inline-block" />
-          <button
-            type="button"
-            onClick={() => {
-              onOpenAddToPlaylist(Array.from(selectedIds));
-              clearSelection();
-            }}
-            className="h-8 px-3 rounded-lg bg-[#E85D3F] text-white text-xs font-medium inline-flex items-center gap-1.5 hover:opacity-90 whitespace-nowrap"
-          >
-            <ListPlus className="w-3.5 h-3.5" />
-            <span>加入歌单</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onEnqueueTracks(Array.from(selectedIds));
-              clearSelection();
-            }}
-            className="h-8 px-3 rounded-lg bg-white/10 text-neutral-100 text-xs font-medium hover:bg-white/15 whitespace-nowrap"
-          >
-            追加到队列
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const ids = Array.from(selectedIds);
-              if (viewKind === 'playlist' && playlist) {
-                onRemoveManyFromPlaylist(playlist.id, ids);
-              } else {
-                onDeleteTracks(ids);
-              }
-              clearSelection();
-            }}
-            title={
-              viewKind === 'playlist'
-                ? '批量从当前歌单移除所选曲目'
-                : '从曲库批量移除所选曲目（本地原文件不受影响）'
-            }
-            className="h-8 px-3 rounded-lg bg-red-600/90 hover:bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>{viewKind === 'playlist' ? '移出歌单' : '删除'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={clearSelection}
-            aria-label="取消选择"
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 };

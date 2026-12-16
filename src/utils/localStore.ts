@@ -1,4 +1,4 @@
-import {LibraryIndex, PlayMode} from '../types/music';
+import {LibraryIndex, PlayMode, SoundEffectId} from '../types/music';
 
 const DB_NAME = 'folio_local_music_db';
 const DB_VERSION = 1;
@@ -11,6 +11,7 @@ export interface UserPreferences {
   playMode: PlayMode;
   volume: number;
   lastTrackId: string | null;
+  soundEffect: SoundEffectId;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -89,6 +90,7 @@ export async function saveLibraryToLocal(library: LibraryIndex): Promise<void> {
 export async function clearSavedLibrary(): Promise<void> {
   await idbDelete(STORE_LIBRARY, 'main');
   await idbDelete(STORE_HANDLES, 'rootDirectory');
+  await idbDelete(STORE_HANDLES, 'directoryHandlesMap');
 }
 
 export async function saveRootDirectoryHandle(
@@ -124,8 +126,23 @@ export async function loadDirectoryHandlesMap(): Promise<
   return {};
 }
 
+const VALID_SOUND_EFFECTS = new Set<SoundEffectId>([
+  'flat',
+  'heavy-metal',
+  'industrial-metal',
+  'pop',
+  'classical',
+  'concert',
+  'reverb-space',
+  'bass-boost',
+  'vocal',
+  'electronic',
+]);
+
 export async function loadPreferences(): Promise<UserPreferences> {
   const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
+  const effect =
+    saved?.soundEffect && VALID_SOUND_EFFECTS.has(saved.soundEffect) ? saved.soundEffect : 'flat';
   return {
     theme: saved?.theme === 'light' ? 'light' : 'dark',
     playMode:
@@ -134,6 +151,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
         : 'repeat-all',
     volume: typeof saved?.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.85,
     lastTrackId: typeof saved?.lastTrackId === 'string' ? saved.lastTrackId : null,
+    soundEffect: effect,
   };
 }
 
