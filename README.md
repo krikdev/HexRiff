@@ -5,44 +5,71 @@
 <h1 align="center">HexRiff</h1>
 
 <p align="center">
-  面向 macOS 与 iPhone 的本地目录结构音乐播放器（Web / PWA）<br/>
-  <strong>文件归文件，索引归索引 · 原生目录树 · 无损播放 · 同步歌词 · 跨端轻量索引同步</strong>
+  面向 macOS 与 iPhone 的本地目录结构音乐播放器（Web / PWA / macOS Tauri 原生桌面版）<br/>
+  <strong>文件归文件，索引归索引 · 原生目录树 · 无损播放 · 专业音效与同步歌词 · 万首曲库流畅检索</strong>
 </p>
 
 ---
 
-## 核心特性
+## 核心特性（v1.0.0）
 
-- **原汁原味的目录结构**：直接扫描并保留本地文件夹树状层级，导入前可通过三态目录树精准排除不需要的子目录或单曲，不移动、不复制原始音频文件。
-- **多目录追加与路径级去重**：支持多次追加导入不同目录且不打断当前播放；内置四级路径与文件指纹去重引擎，准确区分同一目录、已导入子目录、父目录包含与同名异径目录。
-- **高效率播放队列与批量管理**：
-  - 曲目行首默认常驻复选框，随时批量加入歌单、追加队列或移除；删除单曲自动保留空目录。
-  - 双击单曲仅追加该首并播放，播放目录默认追加不清空原有队列，队列内双击切歌防误触且支持批量移除与独立清空。
-- **多形态同步歌词**：
-  - 自动匹配同目录同名 `.lrc`（支持 UTF-8 / GBK 自动识别与双语同时间戳）及音频内嵌歌词，支持手动关联 `.lrc` 与点击歌词跳转。
+- **原汁原味的目录结构与增量刷新**：
+  - 直接扫描并保留本地文件夹树状层级，导入前可通过三态目录树精准排除不需要的子目录或单曲，不移动、不复制原始音频文件。
+  - 支持多目录追加导入与四级路径/指纹去重，以及一键**增量刷新本地目录**（自动发现新增音频与补全的 `.lrc` 歌词）。
+  - 支持子目录在**紧凑列表 / 专辑封面墙网格**间自由切换，曲目支持按默认顺序、歌名、歌手、格式、体积、时长升降序排列。
+- **万首曲库流畅性能与全局秒搜**：
+  - 曲目列表与播放队列全面采用虚拟滚动（`@tanstack/react-virtual`），上万首曲目与超大队列丝滑滚动不卡顿，序号列宽随位数自适应对齐。
+  - 按 `⌘K` / `Ctrl+K` 随时唤出**全局曲库搜索**，跨目录秒搜歌名、歌手、专辑与目录路径，一键立即播放、下一首插队、入队或定位目录。
+- **高效率播放队列、快捷键与定时贴心体验**：
+  - 曲目与目录均支持批量多选操作（「入单 / 下首 / 入队 / 出队 / 删除」），删除单曲自动保留空目录。
+  - 播放队列支持「**下一首播放（插队）**」、**拖拽调整播放顺序**、双击切歌防误触、批量移出与独立清空。
+  - 内置**断点续播**（自动记住上次曲目与播放秒数）与**睡眠定时**（播完当前曲 / 15 / 30 / 45 / 60 分钟自动暂停）。
+- **实时音效引擎与音频频谱**：
+  - 基于 Web Audio API 构建 6 段均衡器 + 立体声卷积空间混响 + 防削波压缩器 + `AnalyserNode` 实时频谱分析。
+  - 内置 **10 种实时音效预设**（原声直出、重金属、工业金属、流行音乐、古典音乐、音乐会现场、混响空间、超重低音、人声清透、电子舞曲），并支持切换至**自定义 6 段 EQ 滑块（60Hz–16kHz）与空间混响干湿比**自由调音。
+  - 播放器内置可开关的极简炽橙色**实时音频频谱律动**。
+- **多形态同步歌词与沉浸氛围**：
+  - 自动匹配同目录同名 `.lrc`（UTF-8 / GBK 自动解码、双语同时间戳）及音频内嵌歌词，支持单曲级**歌词时间轴偏移微调（`±0.2s` / 重置，随索引持久化）**与**双语译文显示开关**。
   - **底栏词**：按相邻两句真实时间间隔匀速从右向左平滑滑动，当前演唱句加粗居中。
-  - **桌面歌词 & 移动端封面歌词**：无边框透明背景三行自下而上平滑滚动，提前 `0.35s` 领唱，桌面端开启时自动与底栏词互斥且不遮挡曲目列表；桌面端另支持可选跨应用画中画置顶歌词。
-- **三栏可调桌面工作台 & 双端离线 PWA**：
-  - PC 端左/中/右三栏支持左右拖动自由调整宽度（双击恢复默认并自动持久化），内置深浅双主题与系统媒体键联动（Media Session）。
-  - 支持将完整目录结构、排除项与歌单导出为轻量 XML / JSON 文件，在 macOS 与 iPhone 之间轻松同步；支持 PWA 安装到主屏幕离线运行。
+  - **桌面歌词 & 移动端封面歌词**：无边框透明三行自下而上平滑滚动（提前 `0.35s` 领唱），深色模式下自动提取专辑封面主色调呈现柔和环境微光，歌单自动生成 **4 宫格拼接封面**。
+- **Web / PWA 与 macOS 原生桌面双形态**：
+  - 浏览器/PWA 端支持三栏自由拖拽调宽、XML / JSON 双格式跨端索引同步、轻量离线预缓存。
+  - 内置 **Tauri v2 macOS 原生桌面工程**（`src-tauri/`），可一键打包为 `.app` / `.dmg`，解锁真正的系统级**纯透明无边框、鼠标穿透、跨应用置顶桌面歌词**。
+
+---
+
+## 桌面端全局快捷键
+
+| 快捷键 | 功能 |
+| :--- | :--- |
+| `Space` | 播放 / 暂停 |
+| `←` / `→` | 快退 / 快进 5 秒 |
+| `⌘/Ctrl + ←` / `→` | 上一曲 / 下一曲 |
+| `↑` / `↓` | 增大 / 减小音量 |
+| `M` | 静音 / 取消静音 |
+| `⌘/Ctrl + K` | 打开 / 关闭全局曲库搜索 |
+
+> 在输入框聚焦时自动禁用单键播放快捷键，避免干扰打字。
 
 ---
 
 ## 技术栈
 
-- **前端框架**：React 19 + TypeScript + Vite 8
-- **样式方案**：Tailwind CSS v4
-- **离线与安装**：`vite-plugin-pwa` (Workbox)
-- **本地接入与解析**：File System Access API / `webkitdirectory`、IndexedDB、纯前端 ID3v2 / FLAC / M4A 标签与 LRC 解析器
+- **前端框架**：React 19 + TypeScript + Vite 8 + Tailwind CSS v4
+- **虚拟滚动与图标**：`@tanstack/react-virtual` + `lucide-react`
+- **音频引擎**：HTML5 `<audio>` + Web Audio API（6 段 `BiquadFilterNode` + 立体声 `ConvolverNode` + `DynamicsCompressorNode` + `AnalyserNode`）+ Media Session API
+- **离线与跨端**：`vite-plugin-pwa` (Workbox)、File System Access API / `webkitdirectory`、IndexedDB、纯前端 ID3v2 / FLAC / M4A 标签与 LRC 解析器
+- **原生桌面端**：Tauri v2（Rust + `macos-private-api` 透明无边框置顶窗）
 
 ---
 
-## 快速开始
+## 本地安装与开发
 
-### 1. 安装依赖
+### 1. 安装依赖（升级或拉取新代码后请务必先执行）
 
 ```bash
 npm install
+# 或使用 bun：bun install
 ```
 
 ### 2. 本地开发
@@ -51,7 +78,7 @@ npm install
 npm run dev
 ```
 
-默认监听 `http://localhost:3000`。如果你本机 `3000` 端口已被其他服务（如本地 GitLab）占用，可指定其他端口启动：
+默认监听 `http://localhost:3000`。如 `3000` 端口已被占用，可指定其他端口：
 
 ```bash
 npx vite --port 5173
@@ -60,18 +87,57 @@ npx vite --port 5173
 ### 3. 类型检查与生产构建
 
 ```bash
-npm run lint   # TypeScript 静态类型检查
-npm run build  # 生产构建并生成 PWA 资源
+npm run lint   # TypeScript 静态类型检查（tsc --noEmit）
+npm run build  # 生产构建并生成轻量 PWA 离线包
 npm run preview
 ```
+
+---
+
+## 静态托管与云端部署（Web / PWA）
+
+HexRiff 为纯静态前端应用，无需后端服务器，构建产物输出在 `dist/` 目录，可直接部署到任意静态托管平台：
+
+| 平台 | 构建命令 | 输出目录 | 说明 |
+| :--- | :--- | :--- | :--- |
+| **GitHub Pages** | `npm run build` | `dist` | 仓库内置 `.github/workflows/deploy.yml`，推送 `main` 分支自动构建发布（已自动适配 `/HexRiff/` 子路径）。 |
+| **腾讯云 EdgeOne Pages** | `npm run build`（或 `bun run build`） | `dist` | 框架预设选 `Vite`，根目录 `./`，安装命令 `npm install`（或 `bun install`），无需配置环境变量。 |
+| **Cloudflare Pages / Vercel / Netlify** | `npm run build` | `dist` | 根目录 `./`，输出目录 `dist`，开箱即用。 |
+
+---
+
+## macOS 原生桌面版打包（Tauri v2）
+
+如需将 HexRiff 打包为原生 macOS `.app` / `.dmg`（支持原生透明无边框鼠标穿透桌面歌词）：
+
+### 1. 安装 macOS 编译前置工具（仅首次）
+
+```bash
+# 安装 Xcode Command Line Tools
+xcode-select --install
+
+# 安装 Rust 工具链并加载到当前终端
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
+```
+
+### 2. 开发调试与打包 `.dmg`
+
+```bash
+npm install
+npm run tauri:dev    # 启动原生桌面热重载调试
+npm run tauri:build  # 编译生成 .app 与 .dmg 安装包
+```
+
+打包产物位于 `src-tauri/target/release/bundle/dmg/`，详细说明请参阅 [macOS 原生桌面版构建指南](doc/macos-desktop-app.md)。
 
 ---
 
 ## macOS ↔ iPhone 双端同步推荐流程
 
 1. 将本地音乐目录通过 iCloud Drive、Syncthing、局域网或数据线同步到 macOS 与 iPhone。
-2. 在 macOS 端导入目录、配置排除项并整理好歌单后，前往「**曲库索引与双端同步**」导出 `hexriff-library-YYYY-MM-DD.xml`（或 `.json`）放入同一同步目录。
-3. 在 iPhone Safari 打开 HexRiff（建议点击「分享 -> 添加到主屏幕」安装为 PWA），导入该索引文件，再点击「关联本地音频」选择已同步的音乐目录，系统将按相对路径自动完成绑定即可播放。
+2. 在 macOS 端导入目录、配置排除项、整理歌单与歌词时间偏移后，前往「**曲库索引与双端同步**」导出 `hexriff-library-YYYY-MM-DD.xml`（或 `.json`）放入同一同步目录。
+3. 在 iPhone Safari 打开 HexRiff（建议点击「分享 -> 添加到主屏幕」安装为 PWA），导入该索引文件，再点击「关联本地音频」选择已同步的音乐目录，系统将按相对路径与文件指纹自动完成绑定即可播放。
 
 ---
 
@@ -79,6 +145,7 @@ npm run preview
 
 - [用户需求文档（PRD）](doc/requirements.md)
 - [技术规格说明书（Spec）](doc/spec.md)
+- [macOS 原生桌面版（Tauri v2）构建指南](doc/macos-desktop-app.md)
 - [工程规范与交互红线](doc/rules/)
   - [架构与状态管理规范](doc/rules/architecture-and-state.md)
   - [UI 设计与交互契约规范](doc/rules/ui-and-interaction.md)
