@@ -8,9 +8,7 @@
 
 - [ ] **补全重置曲库时的句柄清理**：`src/utils/localStore.ts` 中 `clearSavedLibrary()` 目前仅删除了旧键 `rootDirectory`，未同步删除新键 `directoryHandlesMap`。重置曲库后重新刷新页面可能会读取到残留的旧目录句柄映射。
 - [ ] **XML 导出持久化 `folderPaths`**：目前 JSON 序列化已包含 `folderPaths`（用于保留删除曲目后的空目录），但 `src/utils/librarySerializer.ts` 的 `serializeLibraryToXml` / `parseLibraryXml` 尚未读写 `<FolderPaths>` 节点，跨端使用 XML 同步时纯空目录无法还原。
-- [ ] **清理 `package.json` 模板残留**：
-  - `name` 仍为 `"react-example"`，`version` 为 `"0.0.0"`，建议更新为 `"hexriff"` 与真实版本号。
-  - 移除前端未使用的模板依赖（如 `@google/genai`、`express`、`dotenv`、`@types/express`、`tsx`），减小依赖体积与安全审计面。
+- [x] **清理 `package.json` 模板残留**：已于 `v0.8.2` 更新 `name` 为 `"hexriff"` 并移除未使用的模板依赖（含冲突的 `esbuild@^0.25.0`）。
 - [ ] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）**：当前单文件超过 1700 行，耦合了音频播放引擎、队列洗牌、多目录扫描/重连、歌单管理、XML/JSON 同步与 Toast 通知。建议拆分为 `useAudioEngine`、`useLibraryStore`、`usePlaybackQueue`、`useLibrarySync` 等独立子 Hook 以提升可维护性。
 - [ ] **补齐自动化单元测试**：引入 Vitest，为纯逻辑核心模块（`lrcParser.ts`、`duplicateDetector.ts`、`librarySerializer.ts`、`directoryScanner.ts` 树构建与空目录保留、`audioMetadata.ts` 二进制解析）补充回归测试，防止后续迭代破坏路径去重与旧版索引兼容。
 

@@ -4,6 +4,14 @@
 
 ---
 
+## [0.8.2] - 2026-12-16
+
+### 依赖修复与清理
+- 移除 `package.json` 中未使用的旧模板依赖（`esbuild@^0.25.0`、`@google/genai`、`express`、`dotenv`、`motion`、`autoprefixer`、`tsx`），彻底解决本地执行 `npm install` 时 `esbuild@0.25` 与 `vite@8` 之间的 `ERESOLVE` 依赖冲突。
+- 更新 `package.json` 包名为 `hexriff`。
+
+---
+
 ## [0.8.1] - 2026-12-16
 
 ### 文档与工程体系
