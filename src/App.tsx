@@ -151,9 +151,10 @@ function HexRiffMainApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [globalSearchOpen]);
 
-  // Resizable 3-column desktop widths (persisted locally)
+  // Resizable 3-column desktop widths + left sidebar vertical split ratio (persisted locally)
   const DEFAULT_LEFT_WIDTH = 264;
   const DEFAULT_RIGHT_WIDTH = 340;
+  const DEFAULT_FOLDER_PANE_RATIO = 58;
   const [leftSidebarWidth, setLeftSidebarWidth] = useState<number>(() => {
     try {
       const saved = Number(window.localStorage.getItem('folio_left_width'));
@@ -170,17 +171,40 @@ function HexRiffMainApp() {
       return DEFAULT_RIGHT_WIDTH;
     }
   });
-  const [resizingPane, setResizingPane] = useState<'left' | 'right' | null>(null);
+  const [folderPaneRatio, setFolderPaneRatio] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('folio_folder_pane_ratio'));
+      return Number.isFinite(saved) && saved >= 18 && saved <= 82
+        ? saved
+        : DEFAULT_FOLDER_PANE_RATIO;
+    } catch {
+      return DEFAULT_FOLDER_PANE_RATIO;
+    }
+  });
+  const [resizingPane, setResizingPane] = useState<'left' | 'right' | 'sidebar-v' | null>(null);
   const dragStartRef = useRef<{startX: number; startWidth: number}>({startX: 0, startWidth: 0});
+  const leftSplitContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!resizingPane) return;
     const prevCursor = document.body.style.cursor;
     const prevSelect = document.body.style.userSelect;
-    document.body.style.cursor = 'col-resize';
+    document.body.style.cursor = resizingPane === 'sidebar-v' ? 'row-resize' : 'col-resize';
     document.body.style.userSelect = 'none';
 
-    const handleMove = (e: MouseEvent) => {
+    const handleMove = (e: PointerEvent) => {
+      if (resizingPane === 'sidebar-v') {
+        const container = leftSplitContainerRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        if (rect.height <= 0) return;
+        const minPx = 88;
+        const clampedY = Math.max(minPx, Math.min(rect.height - minPx, e.clientY - rect.top));
+        const pct = (clampedY / rect.height) * 100;
+        setFolderPaneRatio(Math.max(18, Math.min(82, pct)));
+        return;
+      }
+
       const minCenter = 320;
       const totalWidth = window.innerWidth;
       if (resizingPane === 'left') {
@@ -205,13 +229,15 @@ function HexRiffMainApp() {
       setResizingPane(null);
     };
 
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
     return () => {
       document.body.style.cursor = prevCursor;
       document.body.style.userSelect = prevSelect;
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
     };
   }, [resizingPane, desktopSideTab, leftSidebarWidth, rightSidebarWidth]);
 
@@ -219,10 +245,11 @@ function HexRiffMainApp() {
     try {
       window.localStorage.setItem('folio_left_width', String(Math.round(leftSidebarWidth)));
       window.localStorage.setItem('folio_right_width', String(Math.round(rightSidebarWidth)));
+      window.localStorage.setItem('folio_folder_pane_ratio', String(Number(folderPaneRatio.toFixed(1))));
     } catch {
       // ignore storage errors
     }
-  }, [leftSidebarWidth, rightSidebarWidth]);
+  }, [leftSidebarWidth, rightSidebarWidth, folderPaneRatio]);
 
   // Hidden file inputs for macOS Safari, iframe preview & iPhone Safari compatibility
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -436,11 +463,17 @@ function HexRiffMainApp() {
             )}
           </div>
 
-          {/* Scrollable Directory Tree & Playlists */}
-          <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-6">
-            {/* Folder Tree Section */}
-            <div>
-              <div className="flex items-center justify-between px-2.5 pb-1.5">
+          {/* Vertically Resizable Split: Directory Tree (Top) <-> Playlists (Bottom) */}
+          <div
+            ref={leftSplitContainerRef}
+            className="flex-1 flex flex-col min-h-0 overflow-hidden"
+          >
+            {/* Top Pane: Folder Tree Section */}
+            <div
+              style={{flexBasis: `${folderPaneRatio}%`}}
+              className="flex flex-col min-h-[88px] shrink-0 overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-5 pb-1.5 pt-0.5 shrink-0">
                 <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
                   目录结构
                 </span>
@@ -464,26 +497,60 @@ function HexRiffMainApp() {
                 </div>
               </div>
 
-              {player.folderTree ? (
-                <FolderTreeNav
-                  root={player.folderTree}
-                  selectedPath={activeView.type === 'folder' ? activeView.path : ''}
-                  isFolderViewActive={activeView.type === 'folder'}
-                  onSelectFolder={(path) => setActiveView({type: 'folder', path})}
-                  onEnqueueFolders={player.enqueueFolders}
-                  onRemoveFoldersFromQueue={player.removeFoldersFromQueue}
-                  onDeleteFolders={handleDeleteFolders}
-                />
-              ) : (
-                <p className="px-2.5 py-2 text-xs text-neutral-400 dark:text-neutral-500">
-                  尚未导入本地目录
-                </p>
-              )}
+              <div className="flex-1 overflow-y-auto px-3 pb-2">
+                {player.folderTree ? (
+                  <FolderTreeNav
+                    root={player.folderTree}
+                    selectedPath={activeView.type === 'folder' ? activeView.path : ''}
+                    isFolderViewActive={activeView.type === 'folder'}
+                    onSelectFolder={(path) => setActiveView({type: 'folder', path})}
+                    onEnqueueFolders={player.enqueueFolders}
+                    onRemoveFoldersFromQueue={player.removeFoldersFromQueue}
+                    onDeleteFolders={handleDeleteFolders}
+                  />
+                ) : (
+                  <p className="px-2.5 py-2 text-xs text-neutral-400 dark:text-neutral-500">
+                    尚未导入本地目录
+                  </p>
+                )}
+              </div>
             </div>
 
-            {/* Playlists Section with 4-tile Mosaic Covers */}
-            <div>
-              <div className="flex items-center justify-between px-2.5 pb-1.5">
+            {/* HORIZONTAL DRAG RESIZE BAR (Directory Tree <-> Playlists) */}
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="上下拖动调整目录结构与我的歌单空间比例（双击恢复默认）"
+              title="上下拖动调整空间比例，双击恢复默认"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setResizingPane('sidebar-v');
+              }}
+              onDoubleClick={() => setFolderPaneRatio(DEFAULT_FOLDER_PANE_RATIO)}
+              className="h-3 px-3 cursor-row-resize flex items-center justify-center group select-none touch-none shrink-0"
+            >
+              <div className="relative w-full flex items-center justify-center">
+                <span
+                  className={`w-full transition-colors ${
+                    resizingPane === 'sidebar-v'
+                      ? 'h-[2px] bg-[#D94A2B] dark:bg-[#E85D3F]'
+                      : 'h-[1px] bg-black/[0.08] dark:bg-white/[0.08] group-hover:h-[2px] group-hover:bg-[#D94A2B]/75 dark:group-hover:bg-[#E85D3F]/75'
+                  }`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`absolute w-8 h-1 rounded-full transition-opacity ${
+                    resizingPane === 'sidebar-v'
+                      ? 'bg-[#D94A2B] dark:bg-[#E85D3F] opacity-100'
+                      : 'bg-neutral-400/70 dark:bg-neutral-500/70 opacity-0 group-hover:opacity-100'
+                  }`}
+                />
+              </div>
+            </div>
+
+            {/* Bottom Pane: Playlists Section with 4-tile Mosaic Covers */}
+            <div className="flex-1 flex flex-col min-h-[88px] overflow-hidden">
+              <div className="flex items-center justify-between px-5 pb-1.5 pt-0.5 shrink-0">
                 <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
                   我的歌单
                 </span>
@@ -501,43 +568,45 @@ function HexRiffMainApp() {
                 )}
               </div>
 
-              {player.library && player.library.playlists.length > 0 ? (
-                <div className="space-y-0.5">
-                  {player.library.playlists.map((pl) => {
-                    const isActive = activeView.type === 'playlist' && activeView.id === pl.id;
-                    return (
-                      <button
-                        key={pl.id}
-                        type="button"
-                        onClick={() => setActiveView({type: 'playlist', id: pl.id})}
-                        className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors min-h-[42px] ${
-                          isActive
-                            ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F] font-medium'
-                            : 'text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <PlaylistCover
-                            playlist={pl}
-                            trackMap={player.trackMap}
-                            getTrackCoverUrl={player.getTrackCoverUrl}
-                            sizeClass="w-7 h-7"
-                            roundedClass="rounded-md"
-                          />
-                          <span className="text-sm truncate">{pl.name}</span>
-                        </span>
-                        <span className="text-xs font-mono-num text-neutral-400 shrink-0">
-                          {pl.trackIds.length}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="px-2.5 py-2 text-xs text-neutral-400 dark:text-neutral-500">
-                  {player.library ? '点击右上角「+」创建歌单' : '导入曲库后可创建歌单'}
-                </p>
-              )}
+              <div className="flex-1 overflow-y-auto px-3 pb-3">
+                {player.library && player.library.playlists.length > 0 ? (
+                  <div className="space-y-0.5">
+                    {player.library.playlists.map((pl) => {
+                      const isActive = activeView.type === 'playlist' && activeView.id === pl.id;
+                      return (
+                        <button
+                          key={pl.id}
+                          type="button"
+                          onClick={() => setActiveView({type: 'playlist', id: pl.id})}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors min-h-[42px] ${
+                            isActive
+                              ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F] font-medium'
+                              : 'text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <PlaylistCover
+                              playlist={pl}
+                              trackMap={player.trackMap}
+                              getTrackCoverUrl={player.getTrackCoverUrl}
+                              sizeClass="w-7 h-7"
+                              roundedClass="rounded-md"
+                            />
+                            <span className="text-sm truncate">{pl.name}</span>
+                          </span>
+                          <span className="text-xs font-mono-num text-neutral-400 shrink-0">
+                            {pl.trackIds.length}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="px-2.5 py-2 text-xs text-neutral-400 dark:text-neutral-500">
+                    {player.library ? '点击右上角「+」创建歌单' : '导入曲库后可创建歌单'}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 

@@ -5,6 +5,7 @@ import {
   ChevronDown,
   FileText,
   ListMusic,
+  Lock,
   Pause,
   PictureInPicture2,
   Play,
@@ -15,6 +16,7 @@ import {
   SkipBack,
   SkipForward,
   Subtitles,
+  Unlock,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -32,7 +34,10 @@ import {findActiveLyricIndex} from '../utils/lrcParser';
 import {
   closeNativeDesktopLyrics,
   isTauriRuntime,
+  publishNativeLyricsLocked,
+  setNativeLyricsClickThrough,
   subscribeNativeLyricsClosed,
+  subscribeNativeLyricsLocked,
   toggleNativeDesktopLyrics,
 } from '../utils/tauriBridge';
 import {AudioSpectrum} from './AudioSpectrum';
@@ -152,6 +157,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   const [showBottomBarLyric, setShowBottomBarLyric] = useState(true);
   const [showFloatingLyrics, setShowFloatingLyrics] = useState(false);
   const [nativeLyricsOpen, setNativeLyricsOpen] = useState(false);
+  const [nativeLyricsLocked, setNativeLyricsLocked] = useState(false);
 
   const safeDuration = duration > 0 ? duration : currentTrack?.duration || 0;
   const progressPercent = safeDuration > 0 ? Math.min(100, (currentTime / safeDuration) * 100) : 0;
@@ -181,24 +187,51 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     onNotify,
   });
 
-  // Sync when user closes the macOS native floating lyrics window via its own × button
+  // Sync when user closes or locks the macOS native floating lyrics window
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    return subscribeNativeLyricsClosed(() => {
+    const unsubClosed = subscribeNativeLyricsClosed(() => {
       setNativeLyricsOpen(false);
+      setNativeLyricsLocked(false);
     });
-  }, []);
+    const unsubLocked = subscribeNativeLyricsLocked((locked) => {
+      setNativeLyricsLocked(locked);
+      if (locked) {
+        onNotify('悬浮歌词已锁定穿透，可在底栏点击「解锁」恢复拖动');
+      }
+    });
+    return () => {
+      unsubClosed();
+      unsubLocked();
+    };
+  }, [onNotify]);
 
   const isCrossAppOpen = isTauriRuntime() ? nativeLyricsOpen : isPipLyricsOpen;
 
   const closeCrossAppLyrics = useCallback(async () => {
     if (isTauriRuntime()) {
       setNativeLyricsOpen(false);
+      setNativeLyricsLocked(false);
+      publishNativeLyricsLocked(false);
       await closeNativeDesktopLyrics();
     } else if (isPipLyricsOpen) {
       await closePipLyrics();
     }
   }, [isPipLyricsOpen, closePipLyrics]);
+
+  const handleToggleNativeLyricsLock = async () => {
+    if (!isTauriRuntime() || !nativeLyricsOpen) return;
+    const nextLocked = !nativeLyricsLocked;
+    setNativeLyricsLocked(nextLocked);
+    publishNativeLyricsLocked(nextLocked);
+    await setNativeLyricsClickThrough(nextLocked);
+    onNotify(
+      nextLocked
+        ? '悬浮歌词已锁定并开启鼠标穿透，点击底栏「解锁」可恢复拖动'
+        : '悬浮歌词已解锁，现在可自由拖动位置',
+      nextLocked ? 'neutral' : 'success'
+    );
+  };
 
   // Strict 3-way mutual exclusion across: 底栏词, 桌面词, 跨应用置顶歌词窗
   const handleToggleBottomBarLyric = () => {
@@ -235,6 +268,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     setShowBottomBarLyric(false);
     setShowFloatingLyrics(false);
     if (isTauriRuntime()) {
+      setNativeLyricsLocked(false);
+      publishNativeLyricsLocked(false);
       const opened = await toggleNativeDesktopLyrics();
       if (opened !== null) {
         setNativeLyricsOpen(opened);
@@ -501,6 +536,33 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             >
               <PictureInPicture2 className="w-3.5 h-3.5" />
             </button>
+
+            {isTauriRuntime() && nativeLyricsOpen && (
+              <button
+                type="button"
+                onClick={() => void handleToggleNativeLyricsLock()}
+                title={
+                  nativeLyricsLocked
+                    ? '悬浮歌词已锁定穿透 — 点击解锁并恢复拖动'
+                    : '锁定悬浮歌词并开启鼠标穿透'
+                }
+                aria-label={nativeLyricsLocked ? '解锁悬浮歌词' : '锁定悬浮歌词'}
+                className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  nativeLyricsLocked
+                    ? 'bg-amber-500 text-white hover:bg-amber-600'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+                }`}
+              >
+                {nativeLyricsLocked ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>解锁</span>
+                  </>
+                ) : (
+                  <Unlock className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
 
             <button
               type="button"

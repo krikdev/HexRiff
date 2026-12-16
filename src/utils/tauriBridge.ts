@@ -62,6 +62,7 @@ export interface NativeLyricsSyncPayload {
 
 const LYRICS_SYNC_STORAGE_KEY = 'hexriff_native_lyrics_state';
 const LYRICS_CLOSED_STORAGE_KEY = 'hexriff_native_lyrics_closed_at';
+const LYRICS_LOCKED_STORAGE_KEY = 'hexriff_native_lyrics_locked';
 
 /**
  * Publishes live lyric playback state for the separate frameless Tauri desktop-lyrics window.
@@ -111,6 +112,24 @@ export function subscribeNativeLyricsClosed(onClosed: () => void): () => void {
   const handler = (e: StorageEvent) => {
     if (e.key === LYRICS_CLOSED_STORAGE_KEY) {
       onClosed();
+    }
+  };
+  window.addEventListener('storage', handler);
+  return () => window.removeEventListener('storage', handler);
+}
+
+export function publishNativeLyricsLocked(locked: boolean): void {
+  try {
+    window.localStorage.setItem(LYRICS_LOCKED_STORAGE_KEY, locked ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeNativeLyricsLocked(onChange: (locked: boolean) => void): () => void {
+  const handler = (e: StorageEvent) => {
+    if (e.key === LYRICS_LOCKED_STORAGE_KEY && e.newValue !== null) {
+      onChange(e.newValue === '1');
     }
   };
   window.addEventListener('storage', handler);

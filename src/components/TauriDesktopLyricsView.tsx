@@ -1,13 +1,15 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Lock, Unlock, X} from 'lucide-react';
+import {Unlock, X} from 'lucide-react';
 import {findActiveLyricIndex} from '../utils/lrcParser';
 import {
   closeNativeDesktopLyrics,
   NativeLyricsSyncPayload,
   notifyNativeLyricsClosed,
+  publishNativeLyricsLocked,
   readDesktopLyricsState,
   setNativeLyricsClickThrough,
   subscribeDesktopLyricsState,
+  subscribeNativeLyricsLocked,
 } from '../utils/tauriBridge';
 
 const LYRIC_LEAD_SECONDS = 0.35;
@@ -26,14 +28,24 @@ export const TauriDesktopLyricsView: React.FC = () => {
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
-    const unsubscribe = subscribeDesktopLyricsState((next) => {
+    // Freshly opened desktop lyrics window always starts unlocked & draggable
+    publishNativeLyricsLocked(false);
+
+    const unsubscribeState = subscribeDesktopLyricsState((next) => {
       setState(next);
       setNowMs(Date.now());
     });
-    const onUnload = () => notifyNativeLyricsClosed();
+    const unsubscribeLocked = subscribeNativeLyricsLocked((nextLocked) => {
+      setLocked(nextLocked);
+    });
+    const onUnload = () => {
+      publishNativeLyricsLocked(false);
+      notifyNativeLyricsClosed();
+    };
     window.addEventListener('beforeunload', onUnload);
     return () => {
-      unsubscribe();
+      unsubscribeState();
+      unsubscribeLocked();
       window.removeEventListener('beforeunload', onUnload);
     };
   }, []);
@@ -81,37 +93,43 @@ export const TauriDesktopLyricsView: React.FC = () => {
   const handleToggleLock = async () => {
     const next = !locked;
     setLocked(next);
+    publishNativeLyricsLocked(next);
     await setNativeLyricsClickThrough(next);
   };
 
   return (
     <div
       data-tauri-drag-region
-      className="group relative w-screen h-screen bg-transparent flex flex-col items-center justify-center px-6 select-none overflow-hidden cursor-move"
+      className={`group relative w-screen h-screen bg-transparent flex flex-col items-center justify-center px-6 select-none overflow-hidden ${
+        locked ? 'cursor-default' : 'cursor-move'
+      }`}
     >
-      {/* Hover-only subtle controls (Lock click-through & Close) */}
-      <div className="absolute top-1.5 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
-        <button
-          type="button"
-          onClick={() => void handleToggleLock()}
-          title={locked ? '已开启鼠标穿透' : '锁定歌词并开启鼠标穿透'}
-          className="h-6 px-2 rounded-md bg-black/65 text-white/90 text-[11px] inline-flex items-center gap-1 hover:bg-black/80"
-        >
-          {locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-          <span>{locked ? '已锁定' : '穿透'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            notifyNativeLyricsClosed();
-            void closeNativeDesktopLyrics();
-          }}
-          title="关闭桌面歌词"
-          className="h-6 w-6 rounded-md bg-black/65 text-white/90 flex items-center justify-center hover:bg-red-600"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+      {/* Hover-only controls (hidden immediately once click-through lock is enabled so buttons never freeze) */}
+      {!locked && (
+        <div className="absolute top-1.5 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => void handleToggleLock()}
+            title="锁定悬浮歌词并开启鼠标穿透（可在主窗口底栏点击「解锁」恢复拖动）"
+            className="h-6 px-2 rounded-md bg-black/65 text-white/90 text-[11px] inline-flex items-center gap-1 hover:bg-black/80"
+          >
+            <Unlock className="w-3 h-3" />
+            <span>锁定穿透</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              publishNativeLyricsLocked(false);
+              notifyNativeLyricsClosed();
+              void closeNativeDesktopLyrics();
+            }}
+            title="关闭桌面歌词"
+            className="h-6 w-6 rounded-md bg-black/65 text-white/90 flex items-center justify-center hover:bg-red-600"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* 3-line pure borderless lyrics with subtle shadow for readability over any wallpaper */}
       <div className="w-full text-center space-y-1 pointer-events-none">
