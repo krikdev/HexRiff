@@ -193,11 +193,18 @@ export class AudioEffectsEngine {
   private convolver: ConvolverNode | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
+  private userVolumeGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private irCache = new Map<string, AudioBuffer>();
   private currentPresetId: SoundEffectId = 'flat';
   private customEq: CustomEqSettings = {...DEFAULT_CUSTOM_EQ, gains: [...DEFAULT_CUSTOM_EQ.gains]};
+  private userVolume = 0.85;
+  private userMuted = false;
   private boundAudioEl: HTMLAudioElement | null = null;
+
+  public isConnected(): boolean {
+    return Boolean(this.ctx && this.userVolumeGain);
+  }
 
   public ensureConnected(audioEl: HTMLAudioElement): boolean {
     if (this.ctx && this.boundAudioEl === audioEl) {
@@ -254,6 +261,9 @@ export class AudioEffectsEngine {
       compressor.attack.value = 0.005;
       compressor.release.value = 0.14;
 
+      const userVolumeGain = ctx.createGain();
+      userVolumeGain.gain.value = this.userMuted ? 0 : this.userVolume;
+
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;
       analyser.smoothingTimeConstant = 0.78;
@@ -273,8 +283,14 @@ export class AudioEffectsEngine {
       wetGain.connect(masterGain);
 
       masterGain.connect(compressor);
-      compressor.connect(analyser);
+      compressor.connect(userVolumeGain);
+      userVolumeGain.connect(analyser);
       analyser.connect(ctx.destination);
+
+      // Hand over volume & mute control solely to userVolumeGain so WebKit/WKWebView works
+      // reliably and Chromium does not double-attenuate (volume * volume).
+      audioEl.volume = 1;
+      audioEl.muted = false;
 
       this.ctx = ctx;
       this.source = source;
@@ -285,6 +301,7 @@ export class AudioEffectsEngine {
       this.wetGain = wetGain;
       this.masterGain = masterGain;
       this.compressor = compressor;
+      this.userVolumeGain = userVolumeGain;
       this.analyser = analyser;
       this.boundAudioEl = audioEl;
 
@@ -295,6 +312,23 @@ export class AudioEffectsEngine {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  public setVolume(volume: number, muted: boolean): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.85));
+    this.userVolume = clamped;
+    this.userMuted = muted;
+
+    if (this.ctx && this.userVolumeGain) {
+      const target = muted ? 0 : clamped;
+      const now = this.ctx.currentTime;
+      this.userVolumeGain.gain.cancelScheduledValues(now);
+      this.userVolumeGain.gain.setTargetAtTime(target, now, 0.015);
+      if (this.boundAudioEl) {
+        this.boundAudioEl.volume = 1;
+        this.boundAudioEl.muted = false;
+      }
     }
   }
 
@@ -385,6 +419,7 @@ export class AudioEffectsEngine {
       this.wetGain?.disconnect();
       this.masterGain?.disconnect();
       this.compressor?.disconnect();
+      this.userVolumeGain?.disconnect();
       this.analyser?.disconnect();
       if (this.ctx && this.ctx.state !== 'closed') {
         void this.ctx.close();
@@ -395,6 +430,7 @@ export class AudioEffectsEngine {
     this.ctx = null;
     this.source = null;
     this.filters = [];
+    this.userVolumeGain = null;
     this.analyser = null;
     this.irCache.clear();
     this.boundAudioEl = null;

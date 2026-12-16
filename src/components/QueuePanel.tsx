@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useVirtualizer} from '@tanstack/react-virtual';
 import {Check, GripVertical, ListMusic, Play, Trash2, X} from 'lucide-react';
 import {TrackMeta} from '../types/music';
@@ -18,6 +18,7 @@ interface QueuePanelProps {
 }
 
 const QUEUE_ROW_HEIGHT = 54;
+const DRAG_ACTIVATION_PX = 5;
 
 export const QueuePanel: React.FC<QueuePanelProps> = ({
   orderedTrackIds,
@@ -45,6 +46,22 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     [orderedTrackIds, trackMap]
   );
 
+  const tracksLengthRef = useRef(tracks.length);
+  tracksLengthRef.current = tracks.length;
+  const onReorderQueueRef = useRef(onReorderQueue);
+  onReorderQueueRef.current = onReorderQueue;
+
+  // Pointer-event drag state (works reliably in macOS Tauri WKWebView, Safari, Chrome & touch)
+  const dragSessionRef = useRef<{
+    fromIdx: number;
+    overIdx: number;
+    startY: number;
+    currentY: number;
+    active: boolean;
+    immediate: boolean;
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+
   // Prune stale selections whenever queue changes
   useEffect(() => {
     const valid = new Set(orderedTrackIds);
@@ -65,6 +82,145 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
     estimateSize: () => QUEUE_ROW_HEIGHT,
     overscan: 8,
   });
+
+  const computeDropIndex = useCallback((clientY: number): number => {
+    const scrollEl = scrollParentRef.current;
+    const total = tracksLengthRef.current;
+    if (!scrollEl || total <= 1) return 0;
+    const rect = scrollEl.getBoundingClientRect();
+    const offsetY = clientY - rect.top + scrollEl.scrollTop;
+    const raw = Math.floor(offsetY / QUEUE_ROW_HEIGHT);
+    return Math.max(0, Math.min(total - 1, raw));
+  }, []);
+
+  // Global pointer listeners for drag-reordering + smooth edge auto-scroll
+  useEffect(() => {
+    let rafId = 0;
+
+    const autoScrollTick = () => {
+      const session = dragSessionRef.current;
+      const scrollEl = scrollParentRef.current;
+      if (!session || !session.active || !scrollEl) {
+        rafId = 0;
+        return;
+      }
+      const rect = scrollEl.getBoundingClientRect();
+      const edgeZone = 38;
+      let delta = 0;
+      if (session.currentY < rect.top + edgeZone) {
+        const ratio = Math.max(0, Math.min(1, (rect.top + edgeZone - session.currentY) / edgeZone));
+        delta = -Math.ceil(3 + ratio * 10);
+      } else if (session.currentY > rect.bottom - edgeZone) {
+        const ratio = Math.max(
+          0,
+          Math.min(1, (session.currentY - (rect.bottom - edgeZone)) / edgeZone)
+        );
+        delta = Math.ceil(3 + ratio * 10);
+      }
+
+      if (delta !== 0) {
+        scrollEl.scrollTop += delta;
+        const nextOver = computeDropIndex(session.currentY);
+        if (nextOver !== session.overIdx) {
+          session.overIdx = nextOver;
+          setDragOverIdx(nextOver);
+        }
+      }
+      rafId = window.requestAnimationFrame(autoScrollTick);
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session) return;
+      session.currentY = e.clientY;
+
+      if (!session.active) {
+        if (session.immediate || Math.abs(e.clientY - session.startY) >= DRAG_ACTIVATION_PX) {
+          session.active = true;
+          document.body.style.cursor = 'grabbing';
+          document.body.style.userSelect = 'none';
+          setDragFromIdx(session.fromIdx);
+          const nextOver = computeDropIndex(e.clientY);
+          session.overIdx = nextOver;
+          setDragOverIdx(nextOver);
+          if (!rafId) rafId = window.requestAnimationFrame(autoScrollTick);
+        } else {
+          return;
+        }
+      }
+
+      const nextOver = computeDropIndex(e.clientY);
+      if (nextOver !== session.overIdx) {
+        session.overIdx = nextOver;
+        setDragOverIdx(nextOver);
+      }
+    };
+
+    const finishDrag = (commit: boolean) => {
+      const session = dragSessionRef.current;
+      if (!session) return;
+      const wasActive = session.active;
+      const from = session.fromIdx;
+      const to = session.overIdx;
+      dragSessionRef.current = null;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      setDragFromIdx(null);
+      setDragOverIdx(null);
+
+      if (wasActive) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+        }, 80);
+        if (commit && from !== to) {
+          onReorderQueueRef.current(from, to);
+        }
+      }
+    };
+
+    const handlePointerUp = () => finishDrag(true);
+    const handlePointerCancel = () => finishDrag(false);
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
+    };
+  }, [computeDropIndex]);
+
+  const beginPointerDrag = (e: React.PointerEvent, idx: number, immediate: boolean) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (tracks.length <= 1) return;
+    if (immediate) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    dragSessionRef.current = {
+      fromIdx: idx,
+      overIdx: idx,
+      startY: e.clientY,
+      currentY: e.clientY,
+      active: immediate,
+      immediate,
+    };
+    if (immediate) {
+      document.body.style.cursor = 'grabbing';
+      document.body.style.userSelect = 'none';
+      setDragFromIdx(idx);
+      setDragOverIdx(idx);
+    }
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -156,7 +312,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
         <span className="shrink-0 ml-2">拖拽调序 · 双击切歌</span>
       </div>
 
-      {/* Virtualized + Drag-Reorderable Queue Rows */}
+      {/* Virtualized + Pointer-Drag-Reorderable Queue Rows */}
       <div ref={scrollParentRef} className="flex-1 overflow-y-auto">
         <div
           style={{
@@ -174,36 +330,25 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
             const isFocused = focusedId === track.id;
             const isDragging = dragFromIdx === idx;
             const isDropTarget = dragOverIdx === idx && dragFromIdx !== null && dragFromIdx !== idx;
+            const dropAtBottom = isDropTarget && dragFromIdx !== null && dragOverIdx! > dragFromIdx;
 
             return (
               <div
                 key={`${track.id}-${idx}`}
-                draggable
-                onDragStart={(e) => {
-                  setDragFromIdx(idx);
-                  e.dataTransfer.effectAllowed = 'move';
-                  e.dataTransfer.setData('text/plain', String(idx));
+                onPointerDown={(e) => {
+                  const target = e.target as HTMLElement | null;
+                  if (target?.closest('button')) return;
+                  beginPointerDrag(e, idx, false);
                 }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                  if (dragOverIdx !== idx) setDragOverIdx(idx);
+                onClick={() => {
+                  if (suppressNextClickRef.current) return;
+                  setFocusedId(track.id);
                 }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragFromIdx !== null && dragFromIdx !== idx) {
-                    onReorderQueue(dragFromIdx, idx);
-                  }
-                  setDragFromIdx(null);
-                  setDragOverIdx(null);
+                onDoubleClick={() => {
+                  if (suppressNextClickRef.current) return;
+                  onSelectTrack(track.id);
                 }}
-                onDragEnd={() => {
-                  setDragFromIdx(null);
-                  setDragOverIdx(null);
-                }}
-                onClick={() => setFocusedId(track.id)}
-                onDoubleClick={() => onSelectTrack(track.id)}
-                title="拖动排序 · 双击切换播放此曲"
+                title="按住拖动排序 · 双击切换播放此曲"
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -212,13 +357,15 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   height: `${virtualRow.size}px`,
                   transform: `translateY(${virtualRow.start}px)`,
                 }}
-                className={`group flex items-center gap-1.5 px-2.5 border-b border-black/[0.05] dark:border-white/[0.05] transition-colors select-none cursor-default ${
+                className={`group flex items-center gap-1.5 px-2.5 border-b border-black/[0.05] dark:border-white/[0.05] transition-colors select-none cursor-grab active:cursor-grabbing ${
                   isDropTarget
-                    ? 'border-t-2 border-t-[#D94A2B] dark:border-t-[#E85D3F]'
+                    ? dropAtBottom
+                      ? 'border-b-2 border-b-[#D94A2B] dark:border-b-[#E85D3F]'
+                      : 'border-t-2 border-t-[#D94A2B] dark:border-t-[#E85D3F]'
                     : ''
                 } ${
                   isDragging
-                    ? 'opacity-45'
+                    ? 'opacity-55 bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18'
                     : isCurrent
                     ? 'bg-[#D94A2B]/8 dark:bg-[#E85D3F]/12'
                     : isSelected || isFocused
@@ -226,10 +373,11 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                     : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                 }`}
               >
-                {/* Drag handle */}
+                {/* Dedicated drag handle */}
                 <span
                   aria-hidden="true"
-                  className="w-4 flex items-center justify-center text-neutral-300 dark:text-neutral-600 group-hover:text-neutral-500 cursor-grab active:cursor-grabbing shrink-0"
+                  onPointerDown={(e) => beginPointerDrag(e, idx, true)}
+                  className="w-5 h-full -ml-1 flex items-center justify-center text-neutral-300 dark:text-neutral-600 group-hover:text-neutral-500 cursor-grab active:cursor-grabbing touch-none shrink-0"
                 >
                   <GripVertical className="w-3.5 h-3.5" />
                 </span>

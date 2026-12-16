@@ -316,10 +316,14 @@ export async function detectDirectoryDuplicates(
     }
   }
 
-  // Disambiguate top-level folder name ONLY if it collides with an existing top-level folder
-  // whose contents/path are DIFFERENT (so two different folders named e.g. "精选" both coexist cleanly!)
+  // Disambiguate top-level folder name ONLY for single-root imports that collide with an existing
+  // top-level folder whose contents/path are DIFFERENT (skip synthetic multi-folder container name)
+  const isMultiFolderSelection =
+    !scanResult.rootHandle &&
+    scanResult.rootName === '本地音乐目录' &&
+    scanResult.audioFiles.some((e) => Boolean(e.folderPath));
   let effectiveRootName = defaultRoot;
-  if (existingTopLevels.has(effectiveRootName)) {
+  if (!isMultiFolderSelection && existingTopLevels.has(effectiveRootName)) {
     let suffix = 2;
     while (existingTopLevels.has(`${defaultRoot} (${suffix})`)) {
       suffix++;

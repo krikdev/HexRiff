@@ -39,6 +39,10 @@ export async function toggleNativeDesktopLyrics(): Promise<boolean | null> {
   return invokeTauri<boolean>('toggle_desktop_lyrics');
 }
 
+export async function closeNativeDesktopLyrics(): Promise<void> {
+  await invokeTauri('close_desktop_lyrics');
+}
+
 export async function setNativeLyricsClickThrough(enabled: boolean): Promise<void> {
   await invokeTauri('set_lyrics_click_through', {enabled});
 }
@@ -57,11 +61,10 @@ export interface NativeLyricsSyncPayload {
 }
 
 const LYRICS_SYNC_STORAGE_KEY = 'hexriff_native_lyrics_state';
+const LYRICS_CLOSED_STORAGE_KEY = 'hexriff_native_lyrics_closed_at';
 
 /**
  * Publishes live lyric playback state for the separate frameless Tauri desktop-lyrics window.
- * Uses localStorage + storage event (works instantaneously across Tauri webview windows
- * on the same origin without requiring extra plugin bundles).
  */
 export function publishDesktopLyricsState(payload: NativeLyricsSyncPayload): void {
   try {
@@ -90,6 +93,24 @@ export function subscribeDesktopLyricsState(
       onChange(JSON.parse(e.newValue) as NativeLyricsSyncPayload);
     } catch {
       // ignore malformed payload
+    }
+  };
+  window.addEventListener('storage', handler);
+  return () => window.removeEventListener('storage', handler);
+}
+
+export function notifyNativeLyricsClosed(): void {
+  try {
+    window.localStorage.setItem(LYRICS_CLOSED_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeNativeLyricsClosed(onClosed: () => void): () => void {
+  const handler = (e: StorageEvent) => {
+    if (e.key === LYRICS_CLOSED_STORAGE_KEY) {
+      onClosed();
     }
   };
   window.addEventListener('storage', handler);

@@ -142,8 +142,28 @@ export function useMusicPlayer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.85);
+  const volumeRef = useRef(0.85);
   const [isMuted, setIsMuted] = useState(false);
+  const isMutedRef = useRef(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  // Sync volume & mute to both HTMLAudioElement and Web Audio GainNode (fixes macOS WKWebView/Safari)
+  const syncAudioVolume = useCallback((nextVol: number, nextMuted: boolean) => {
+    const clamped = Math.max(0, Math.min(1, nextVol));
+    volumeRef.current = clamped;
+    isMutedRef.current = nextMuted;
+    effectsEngineRef.current?.setVolume(clamped, nextMuted);
+    const el = audioElRef.current;
+    if (el) {
+      if (effectsEngineRef.current?.isConnected()) {
+        el.volume = 1;
+        el.muted = false;
+      } else {
+        el.volume = nextMuted ? 0 : clamped;
+        el.muted = nextMuted;
+      }
+    }
+  }, []);
 
   // Lyrics state
   const [parsedLyrics, setParsedLyrics] = useState<ParsedLyrics | null>(null);
@@ -182,6 +202,8 @@ export function useMusicPlayer() {
       setTheme(prefs.theme);
       setPlayMode(prefs.playMode);
       setVolume(prefs.volume);
+      setIsMuted(prefs.volume === 0);
+      syncAudioVolume(prefs.volume, prefs.volume === 0);
       setSoundEffect(prefs.soundEffect);
       soundEffectRef.current = prefs.soundEffect;
       setCustomEq(prefs.customEq);
@@ -974,11 +996,20 @@ export function useMusicPlayer() {
       const fpMap = new Map<string, RuntimeAudioSource>(runtimeByFingerprintRef.current);
       const lyricMap = new Map<string, File | FileSystemFileHandle>(runtimeLyricRef.current);
 
+      // Detect multi-folder selection via <input webkitdirectory multiple /> where entries
+      // already carry their own top-level folder names (e.g. "2001-犬[mp3]/01.mp3")
+      const isMultiFolderImport =
+        !pendingScan.rootHandle &&
+        pendingScan.rootName === '本地音乐目录' &&
+        pendingScan.audioFiles.some((e) => Boolean(e.folderPath));
+
       // Use disambiguated root name when same-named folder has DIFFERENT contents/path
       const newRootName =
         pendingDuplicateReport?.effectiveRootName || pendingScan.rootName || '本地目录';
       const prefixPath = (root: string, rel: string) =>
         rel.startsWith(`${root}/`) ? rel : `${root}/${rel}`;
+      const resolveRelPath = (rel: string) =>
+        isMultiFolderImport ? rel : prefixPath(newRootName, rel);
 
       // Migrate legacy single-root library (if any) so every imported folder lives under "本地曲库"
       let existingTracks: TrackMeta[] = library?.tracks ?? [];
@@ -1034,10 +1065,10 @@ export function useMusicPlayer() {
         }
       }
 
-      // Register new lyric files under both prefixed and original keys
+      // Register new lyric files under both resolved and original keys
       pendingScan.lyricMap.forEach((fileOrHandle, relPath) => {
-        const prefixed = prefixPath(newRootName, relPath);
-        lyricMap.set(prefixed, fileOrHandle);
+        const resolved = resolveRelPath(relPath);
+        lyricMap.set(resolved, fileOrHandle);
         lyricMap.set(relPath, fileOrHandle);
       });
 
@@ -1045,13 +1076,13 @@ export function useMusicPlayer() {
       for (const entry of pendingScan.audioFiles) {
         if (!includedRelativePaths.has(entry.relativePath)) continue;
 
-        const fullRelPath = prefixPath(newRootName, entry.relativePath);
-        const fullFolderPath = entry.folderPath
+        const fullRelPath = resolveRelPath(entry.relativePath);
+        const fullFolderPath = isMultiFolderImport
+          ? entry.folderPath || '已选音频'
+          : entry.folderPath
           ? prefixPath(newRootName, entry.folderPath)
           : newRootName;
-        const fullLyricPath = entry.lyricPath
-          ? prefixPath(newRootName, entry.lyricPath)
-          : undefined;
+        const fullLyricPath = entry.lyricPath ? resolveRelPath(entry.lyricPath) : undefined;
 
         const demoOverride = pendingDemoBundle?.metaOverrides.get(entry.relativePath);
         const inferred = inferMetaFromPath(entry.fileName, fullFolderPath);
@@ -1121,13 +1152,13 @@ export function useMusicPlayer() {
       }
       const mergedTracks = Array.from(mergedTrackMap.values());
 
-      const prefixedExcluded = excludedPaths.map((p) => prefixPath(newRootName, p));
+      const prefixedExcluded = excludedPaths.map((p) => resolveRelPath(p));
       const mergedExcluded = Array.from(new Set([...existingExcluded, ...prefixedExcluded]));
       const preservedFolders = collectAllFolderPathsFromLibrary(
         mergedTracks,
         library?.folderPaths ?? []
       );
-      if (newRootName && !preservedFolders.includes(newRootName)) {
+      if (!isMultiFolderImport && newRootName && !preservedFolders.includes(newRootName)) {
         preservedFolders.push(newRootName);
       }
 
@@ -1161,13 +1192,25 @@ export function useMusicPlayer() {
       setPendingDemoBundle(null);
 
       const excludedCount = pendingScan.audioFiles.length - incomingTracks.length;
-      const verb = existingTracks.length > 0 ? '已追加目录' : '已导入目录';
-      showToast(
-        excludedCount > 0
-          ? `${verb}「${newRootName}」${incomingTracks.length} 首曲目（已排除 ${excludedCount} 项）`
-          : `${verb}「${newRootName}」${incomingTracks.length} 首曲目`,
-        'success'
-      );
+      const verb = existingTracks.length > 0 ? '已追加' : '已导入';
+      if (isMultiFolderImport) {
+        const topFolderCount = new Set(
+          incomingTracks.map((t) => t.folderPath.split('/')[0]).filter(Boolean)
+        ).size;
+        showToast(
+          excludedCount > 0
+            ? `${verb} ${topFolderCount} 个目录，共 ${incomingTracks.length} 首曲目（已排除 ${excludedCount} 项）`
+            : `${verb} ${topFolderCount} 个目录，共 ${incomingTracks.length} 首曲目`,
+          'success'
+        );
+      } else {
+        showToast(
+          excludedCount > 0
+            ? `${verb}目录「${newRootName}」${incomingTracks.length} 首曲目（已排除 ${excludedCount} 项）`
+            : `${verb}目录「${newRootName}」${incomingTracks.length} 首曲目`,
+          'success'
+        );
+      }
 
       if (!pendingDemoBundle && incomingTracks.length > 0) {
         void enrichTracksInBackground(incomingTracks, audioMap, nextLibrary);
@@ -1333,7 +1376,7 @@ export function useMusicPlayer() {
         activeObjectUrlRef.current = url;
 
         audioEl.src = url;
-        audioEl.volume = isMuted ? 0 : volume;
+        syncAudioVolume(volumeRef.current, isMutedRef.current);
         audioEl.load();
 
         // Resume saved playback position if this is the hydrated last track
@@ -1364,6 +1407,7 @@ export function useMusicPlayer() {
           } else {
             effectsEngineRef.current?.resumeIfNeeded();
           }
+          syncAudioVolume(volumeRef.current, isMutedRef.current);
           await audioEl.play();
           setIsPlaying(true);
         } else {
@@ -1375,7 +1419,7 @@ export function useMusicPlayer() {
         showToast(`播放失败：${track.title}`, 'warning');
       }
     },
-    [trackMap, isMuted, volume, resolveAudioSource, showToast]
+    [trackMap, resolveAudioSource, showToast, syncAudioVolume]
   );
 
   // Append a directory or playlist to the existing queue (never clears existing queue!) and start playing
@@ -1765,24 +1809,28 @@ export function useMusicPlayer() {
     });
   }, [queueTrackIds, currentTrackId, showToast]);
 
-  const updateVolume = useCallback((val: number) => {
-    const clamped = Math.max(0, Math.min(1, val));
-    setVolume(clamped);
-    setIsMuted(clamped === 0);
-    if (audioElRef.current) {
-      audioElRef.current.volume = clamped;
-    }
-  }, []);
+  const updateVolume = useCallback(
+    (val: number) => {
+      const clamped = Math.max(0, Math.min(1, val));
+      const muted = clamped === 0;
+      setVolume(clamped);
+      setIsMuted(muted);
+      syncAudioVolume(clamped, muted);
+    },
+    [syncAudioVolume]
+  );
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
       const next = !prev;
-      if (audioElRef.current) {
-        audioElRef.current.volume = next ? 0 : volume;
+      const effectiveVol = !next && volumeRef.current === 0 ? 0.5 : volumeRef.current;
+      if (!next && volumeRef.current === 0) {
+        setVolume(effectiveVol);
       }
+      syncAudioVolume(effectiveVol, next);
       return next;
     });
-  }, [volume]);
+  }, [syncAudioVolume]);
 
   // Bind audio element events & Web Audio effects engine lifecycle
   useEffect(() => {

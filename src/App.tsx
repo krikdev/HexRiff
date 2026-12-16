@@ -27,6 +27,7 @@ import {TrackListView} from './components/TrackListView';
 import {useMusicPlayer} from './hooks/useMusicPlayer';
 import {extractCoverGlowRgb} from './utils/coverColor';
 import {findFolderNode, supportsDirectoryPicker} from './utils/directoryScanner';
+import {isTauriRuntime} from './utils/tauriBridge';
 
 type ActiveView =
   | {type: 'folder'; path: string}
@@ -52,6 +53,7 @@ export default function App() {
 
 function HexRiffMainApp() {
   const player = useMusicPlayer();
+  const isTauri = isTauriRuntime();
   const [activeView, setActiveView] = useState<ActiveView>({type: 'folder', path: ''});
   const [desktopSideTab, setDesktopSideTab] = useState<'lyrics' | 'queue' | null>('lyrics');
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
@@ -283,6 +285,21 @@ function HexRiffMainApp() {
     <div className="h-dvh flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] text-[#111318] dark:text-[#F3F4F6] overflow-hidden">
       <OfflineIndicator />
 
+      {/* macOS Native Tauri Titlebar Clearance & Full-Width Draggable Window Header */}
+      {isTauri && (
+        <div
+          data-tauri-drag-region
+          className="hidden lg:flex h-7 w-full shrink-0 bg-white dark:bg-[#101218] border-b border-black/[0.06] dark:border-white/[0.06] select-none items-center justify-center"
+        >
+          <span
+            data-tauri-drag-region
+            className="text-[11px] font-medium tracking-wide text-neutral-400 dark:text-neutral-500 pointer-events-none"
+          >
+            HexRiff
+          </span>
+        </div>
+      )}
+
       {/* Hidden inputs for cross-platform local access */}
       <input
         ref={folderInputRef}
@@ -380,6 +397,7 @@ function HexRiffMainApp() {
               <BrandIcon className="w-8 h-8" roundedClass="rounded-lg" />
               <span>HexRiff</span>
             </button>
+            {isTauri && <div data-tauri-drag-region className="flex-1 h-full" />}
             <button
               type="button"
               onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}

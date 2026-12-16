@@ -439,5 +439,6 @@ export function useDesktopLyrics(input: DesktopLyricsInput) {
   return {
     isPipLyricsOpen: isOpen,
     togglePipLyrics: toggle,
+    closePipLyrics: close,
   };
 }

@@ -2,11 +2,12 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {Lock, Unlock, X} from 'lucide-react';
 import {findActiveLyricIndex} from '../utils/lrcParser';
 import {
+  closeNativeDesktopLyrics,
   NativeLyricsSyncPayload,
+  notifyNativeLyricsClosed,
   readDesktopLyricsState,
   setNativeLyricsClickThrough,
   subscribeDesktopLyricsState,
-  toggleNativeDesktopLyrics,
 } from '../utils/tauriBridge';
 
 const LYRIC_LEAD_SECONDS = 0.35;
@@ -29,7 +30,12 @@ export const TauriDesktopLyricsView: React.FC = () => {
       setState(next);
       setNowMs(Date.now());
     });
-    return unsubscribe;
+    const onUnload = () => notifyNativeLyricsClosed();
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('beforeunload', onUnload);
+    };
   }, []);
 
   // Smooth interpolation clock between storage updates while playing
@@ -96,7 +102,10 @@ export const TauriDesktopLyricsView: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => void toggleNativeDesktopLyrics()}
+          onClick={() => {
+            notifyNativeLyricsClosed();
+            void closeNativeDesktopLyrics();
+          }}
           title="关闭桌面歌词"
           className="h-6 w-6 rounded-md bg-black/65 text-white/90 flex items-center justify-center hover:bg-red-600"
         >

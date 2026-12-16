@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   AudioLines,
   Captions,
@@ -29,7 +29,12 @@ import {
 } from '../types/music';
 import {formatDuration} from '../utils/audioMetadata';
 import {findActiveLyricIndex} from '../utils/lrcParser';
-import {isTauriRuntime, toggleNativeDesktopLyrics} from '../utils/tauriBridge';
+import {
+  closeNativeDesktopLyrics,
+  isTauriRuntime,
+  subscribeNativeLyricsClosed,
+  toggleNativeDesktopLyrics,
+} from '../utils/tauriBridge';
 import {AudioSpectrum} from './AudioSpectrum';
 import {BottomLyricMarquee} from './BottomLyricMarquee';
 import {CoverArt} from './CoverArt';
@@ -166,7 +171,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   }, [parsedLyrics, activeLyricIndex]);
 
   // Optional Cross-App Always-on-Top PiP Lyrics (web fallback when not in Tauri)
-  const {isPipLyricsOpen, togglePipLyrics} = useDesktopLyrics({
+  const {isPipLyricsOpen, togglePipLyrics, closePipLyrics} = useDesktopLyrics({
     trackTitle: currentTrack?.title || '',
     lines: parsedLyrics?.lines ?? [],
     isSynced: Boolean(parsedLyrics?.isSynced),
@@ -176,7 +181,59 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     onNotify,
   });
 
+  // Sync when user closes the macOS native floating lyrics window via its own × button
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    return subscribeNativeLyricsClosed(() => {
+      setNativeLyricsOpen(false);
+    });
+  }, []);
+
+  const isCrossAppOpen = isTauriRuntime() ? nativeLyricsOpen : isPipLyricsOpen;
+
+  const closeCrossAppLyrics = useCallback(async () => {
+    if (isTauriRuntime()) {
+      setNativeLyricsOpen(false);
+      await closeNativeDesktopLyrics();
+    } else if (isPipLyricsOpen) {
+      await closePipLyrics();
+    }
+  }, [isPipLyricsOpen, closePipLyrics]);
+
+  // Strict 3-way mutual exclusion across: 底栏词, 桌面词, 跨应用置顶歌词窗
+  const handleToggleBottomBarLyric = () => {
+    const currentlyActive = showBottomBarLyric && !showFloatingLyrics && !isCrossAppOpen;
+    if (currentlyActive) {
+      setShowBottomBarLyric(false);
+      return;
+    }
+    setShowFloatingLyrics(false);
+    void closeCrossAppLyrics();
+    setShowBottomBarLyric(true);
+  };
+
+  const handleToggleFloatingLyrics = () => {
+    const currentlyActive = showFloatingLyrics && !isCrossAppOpen;
+    if (currentlyActive) {
+      setShowFloatingLyrics(false);
+      return;
+    }
+    setShowBottomBarLyric(false);
+    void closeCrossAppLyrics();
+    setShowFloatingLyrics(true);
+  };
+
   const handleCrossAppLyrics = async () => {
+    if (isCrossAppOpen) {
+      await closeCrossAppLyrics();
+      if (isTauriRuntime()) {
+        onNotify('已关闭原生桌面歌词');
+      }
+      return;
+    }
+    // Turn off the other two lyric displays before opening cross-app lyrics
+    setShowBottomBarLyric(false);
+    setShowFloatingLyrics(false);
     if (isTauriRuntime()) {
       const opened = await toggleNativeDesktopLyrics();
       if (opened !== null) {
@@ -188,8 +245,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     togglePipLyrics();
   };
 
-  const isCrossAppOpen = isTauriRuntime() ? nativeLyricsOpen : isPipLyricsOpen;
-  const showDesktopDockedLyrics = showFloatingLyrics && Boolean(currentTrack);
+  const showDesktopDockedLyrics = showFloatingLyrics && !isCrossAppOpen && Boolean(currentTrack);
   const showBottomMarquee =
     showBottomBarLyric && !showDesktopDockedLyrics && !isCrossAppOpen && Boolean(currentTrack);
 
@@ -398,15 +454,8 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                if (showFloatingLyrics) {
-                  setShowFloatingLyrics(false);
-                  setShowBottomBarLyric(true);
-                } else {
-                  setShowBottomBarLyric((v) => !v);
-                }
-              }}
-              title={showBottomMarquee ? '隐藏底栏滚动歌词' : '在底部播放区展示匀速滚动歌词'}
+              onClick={handleToggleBottomBarLyric}
+              title={showBottomMarquee ? '隐藏底栏滚动歌词' : '在底部播放区展示匀速滚动歌词（自动关闭其他桌面歌词）'}
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
                 showBottomBarLyric && !showFloatingLyrics && !isCrossAppOpen
                   ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
@@ -419,14 +468,14 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowFloatingLyrics((v) => !v)}
+              onClick={handleToggleFloatingLyrics}
               title={
-                showFloatingLyrics
-                  ? '关闭底部无边框多行歌词'
-                  : '在播放栏上方展开三行无边框上下滚动歌词（自动隐藏底栏词）'
+                showFloatingLyrics && !isCrossAppOpen
+                  ? '关闭应用内多行悬浮歌词'
+                  : '在播放栏上方展开三行无边框上下滚动歌词（自动关闭其他桌面歌词）'
               }
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                showFloatingLyrics
+                showFloatingLyrics && !isCrossAppOpen
                   ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
@@ -440,13 +489,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               onClick={() => void handleCrossAppLyrics()}
               title={
                 isTauriRuntime()
-                  ? '开启 / 关闭 macOS 原生透明无边框桌面歌词'
-                  : '跨应用置顶小窗（隐藏浏览器切换其他应用时仍可见）'
+                  ? '开启 / 关闭 macOS 原生透明无边框桌面歌词（自动关闭其他桌面歌词）'
+                  : '跨应用置顶小窗（自动关闭其他桌面歌词）'
               }
               aria-label="跨应用置顶歌词窗"
               className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
                 isCrossAppOpen
-                  ? 'bg-[#D94A2B]/15 dark:bg-[#E85D3F]/20 text-[#D94A2B] dark:text-[#E85D3F]'
+                  ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white'
                   : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >

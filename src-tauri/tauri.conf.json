@@ -22,7 +22,8 @@
         "resizable": true,
         "fullscreen": false,
         "titleBarStyle": "Overlay",
-        "hiddenTitle": false
+        "hiddenTitle": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {

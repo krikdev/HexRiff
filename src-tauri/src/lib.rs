@@ -27,6 +27,7 @@ fn is_supported_file(path: &Path) -> Option<bool> {
 }
 
 /// Opens or closes the native transparent, frameless, always-on-top macOS desktop lyrics window.
+/// Places it horizontally centered just above the macOS Dock at the bottom of the active display.
 /// Returns `true` if the window is now open, `false` if it was closed.
 #[tauri::command]
 fn toggle_desktop_lyrics(app: AppHandle) -> Result<bool, String> {
@@ -35,21 +36,50 @@ fn toggle_desktop_lyrics(app: AppHandle) -> Result<bool, String> {
         return Ok(false);
     }
 
+    let win_w = 780.0_f64;
+    let win_h = 124.0_f64;
+
+    // Position horizontally centered right above the macOS Dock
+    let monitor = app
+        .get_webview_window("main")
+        .and_then(|w| w.current_monitor().ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+
     let url = WebviewUrl::App("index.html#/desktop-lyrics".into());
-    WebviewWindowBuilder::new(&app, "desktop-lyrics", url)
+    let mut builder = WebviewWindowBuilder::new(&app, "desktop-lyrics", url)
         .title("HexRiff 桌面歌词")
-        .inner_size(780.0, 124.0)
+        .inner_size(win_w, win_h)
         .min_inner_size(360.0, 92.0)
         .decorations(false)
         .transparent(true)
         .always_on_top(true)
         .shadow(false)
         .skip_taskbar(true)
-        .resizable(true)
-        .build()
-        .map_err(|e| e.to_string())?;
+        .resizable(true);
+
+    if let Some(mon) = monitor {
+        let scale = mon.scale_factor();
+        let mon_x = mon.position().x as f64 / scale;
+        let mon_y = mon.position().y as f64 / scale;
+        let mon_w = mon.size().width as f64 / scale;
+        let mon_h = mon.size().height as f64 / scale;
+        let x = mon_x + ((mon_w - win_w) / 2.0).max(16.0);
+        let y = mon_y + (mon_h - win_h - 92.0).max(40.0);
+        builder = builder.position(x, y);
+    }
+
+    builder.build().map_err(|e| e.to_string())?;
 
     Ok(true)
+}
+
+/// Explicitly closes the native desktop lyrics window if it is currently open.
+#[tauri::command]
+fn close_desktop_lyrics(app: AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("desktop-lyrics") {
+        win.close().map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// Enables or disables mouse click-through on the native desktop lyrics overlay.
@@ -109,6 +139,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             toggle_desktop_lyrics,
+            close_desktop_lyrics,
             set_lyrics_click_through,
             scan_local_directory
         ])
