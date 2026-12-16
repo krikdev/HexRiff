@@ -23,7 +23,7 @@ export const BrandIcon: React.FC<BrandIconProps> = ({
     >
       {!imgFailed ? (
         <img
-          src="/hexriff-icon.png"
+          src={`${import.meta.env.BASE_URL}hexriff-icon.png`}
           alt={alt}
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover select-none"
