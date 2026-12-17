@@ -15,7 +15,15 @@ import {
 import {AudioEffectsEngine, DEFAULT_CUSTOM_EQ, getSoundEffectPreset} from '../utils/audioEffects';
 import {extractAudioTags, inferMetaFromPath} from '../utils/audioMetadata';
 import {createDemoBundle, DemoBundle} from '../utils/demoLibrary';
-import {isTauriRuntime, publishDesktopLyricsState} from '../utils/tauriBridge';
+import {
+  convertNativeFileSrc,
+  isTauriDesktop,
+  isTauriIOS,
+  isTauriRuntime,
+  publishDesktopLyricsState,
+  readLocalLyricBytes,
+  scanIosDocumentsLibrary,
+} from '../utils/tauriBridge';
 import {
   buildFolderTreeFromTracks,
   collectFolderTrackIds,
@@ -23,6 +31,7 @@ import {
   pickAndScanDirectory,
   scanDirectoryHandle,
   scanFromFileList,
+  scanFromNativeEntries,
   supportsDirectoryPicker,
 } from '../utils/directoryScanner';
 import {
@@ -102,7 +111,7 @@ export function useMusicPlayer() {
   const [audioSourceVersion, setAudioSourceVersion] = useState(0);
   const runtimeAudioRef = useRef<Map<string, RuntimeAudioSource>>(new Map());
   const runtimeByFingerprintRef = useRef<Map<string, RuntimeAudioSource>>(new Map());
-  const runtimeLyricRef = useRef<Map<string, File | FileSystemFileHandle>>(new Map());
+  const runtimeLyricRef = useRef<Map<string, File | FileSystemFileHandle | string>>(new Map());
   const coverUrlMapRef = useRef<Map<string, string>>(new Map());
   const [coverVersion, setCoverVersion] = useState(0);
 
@@ -209,11 +218,42 @@ export function useMusicPlayer() {
       setCustomEq(prefs.customEq);
       customEqRef.current = prefs.customEq;
       effectsEngineRef.current?.setCustomEq(prefs.customEq, null);
-      setShowSpectrum(prefs.showSpectrum);
-      showSpectrumRef.current = prefs.showSpectrum;
+      const initialShowSpectrum =
+        isTauriIOS() && prefs.soundEffect === 'flat' ? false : prefs.showSpectrum;
+      setShowSpectrum(initialShowSpectrum);
+      showSpectrumRef.current = initialShowSpectrum;
       setShowBilingualLyrics(prefs.showBilingualLyrics);
       if (savedLib) {
         setLibrary(savedLib);
+
+        // On native Tauri (iOS / macOS), automatically restore persisted nativePath tracks immediately
+        if (isTauriRuntime()) {
+          const nativeAudioMap = new Map<string, RuntimeAudioSource>();
+          const nativeFpMap = new Map<string, RuntimeAudioSource>();
+          const nativeLyricMap = new Map<string, File | FileSystemFileHandle | string>();
+          let restoredNative = 0;
+          for (const t of savedLib.tracks) {
+            if (t.nativePath) {
+              const src: RuntimeAudioSource = {kind: 'native-path', path: t.nativePath};
+              nativeAudioMap.set(t.relativePath, src);
+              nativeAudioMap.set(t.id, src);
+              if (t.size > 0) {
+                nativeFpMap.set(`${t.fileName.toLowerCase()}::${t.size}`, src);
+              }
+              restoredNative++;
+            }
+            if (t.lyricPath && t.nativeLyricPath) {
+              nativeLyricMap.set(t.lyricPath, t.nativeLyricPath);
+            }
+          }
+          if (restoredNative > 0) {
+            runtimeAudioRef.current = nativeAudioMap;
+            runtimeByFingerprintRef.current = nativeFpMap;
+            runtimeLyricRef.current = nativeLyricMap;
+            setAudioSourceVersion((v) => v + 1);
+          }
+        }
+
         if (prefs.lastTrackId && savedLib.tracks.some((t) => t.id === prefs.lastTrackId)) {
           setCurrentTrackId(prefs.lastTrackId);
           setQueueTrackIds(savedLib.tracks.map((t) => t.id));
@@ -230,9 +270,11 @@ export function useMusicPlayer() {
       if (Object.keys(dirHandlesMap).length > 0) {
         setSavedDirHandles(dirHandlesMap);
         if (savedLib) {
-          const audioMap = new Map<string, RuntimeAudioSource>();
-          const fpMap = new Map<string, RuntimeAudioSource>();
-          const lyricMap = new Map<string, File | FileSystemFileHandle>();
+          const audioMap = new Map<string, RuntimeAudioSource>(runtimeAudioRef.current);
+          const fpMap = new Map<string, RuntimeAudioSource>(runtimeByFingerprintRef.current);
+          const lyricMap = new Map<string, File | FileSystemFileHandle | string>(
+            runtimeLyricRef.current
+          );
           let restoredAny = false;
 
           for (const [rootKey, dirHandle] of Object.entries(dirHandlesMap)) {
@@ -456,7 +498,7 @@ export function useMusicPlayer() {
       for (let i = 0; i < updatedTracks.length; i++) {
         const track = updatedTracks[i];
         const source = audioMap.get(track.relativePath);
-        if (!source || source.kind === 'demo-blob') continue;
+        if (!source || source.kind === 'demo-blob' || source.kind === 'native-path') continue;
 
         try {
           const file = source.kind === 'file' ? source.file : await source.handle.getFile();
@@ -605,6 +647,8 @@ export function useMusicPlayer() {
           ? {kind: 'file', file: entry.file}
           : entry.fileHandle
           ? {kind: 'handle', handle: entry.fileHandle}
+          : entry.nativePath
+          ? {kind: 'native-path', path: entry.nativePath}
           : null;
         if (!src) continue;
         byRelPath.set(entry.relativePath.toLowerCase(), src);
@@ -685,6 +729,66 @@ export function useMusicPlayer() {
       void openPendingScanWithDuplicateCheck(result, null);
     },
     [library, showToast, bindScanToExistingTracks, openPendingScanWithDuplicateCheck]
+  );
+
+  // Trigger native iOS Documents directory scan (Files App -> On My iPhone -> HexRiff)
+  const startIosNativeLibraryScan = useCallback(
+    async (relinkOnly = false) => {
+      if (!isTauriRuntime()) return false;
+      try {
+        setIsScanning(true);
+        setScanProgress(0);
+        const nativeRes = await scanIosDocumentsLibrary();
+        setIsScanning(false);
+        if (!nativeRes) {
+          showToast('无法读取本机 HexRiff 音乐目录，请重试', 'warning');
+          return false;
+        }
+        const result = scanFromNativeEntries(nativeRes.rootName, nativeRes.entries);
+        if (result.audioFiles.length === 0) {
+          showToast(
+            '请先在 iPhone「文件」App → 我的 iPhone → HexRiff 中放入音乐文件夹后再扫描',
+            'warning'
+          );
+          return false;
+        }
+        if (relinkOnly && library) {
+          const matched = bindScanToExistingTracks(result);
+          if (matched > 0) {
+            // Persist matched nativePath onto library tracks so next cold start needs zero relink
+            const byRel = new Map(
+              result.audioFiles.map((e) => [e.relativePath.toLowerCase(), e])
+            );
+            const byName = new Map(
+              result.audioFiles.map((e) => [`${e.fileName.toLowerCase()}::${e.size}`, e])
+            );
+            const updatedTracks = library.tracks.map((t) => {
+              const slash = t.relativePath.indexOf('/');
+              const stripped = slash > 0 ? t.relativePath.slice(slash + 1) : t.relativePath;
+              const hit =
+                byRel.get(t.relativePath.toLowerCase()) ??
+                byRel.get(stripped.toLowerCase()) ??
+                byName.get(`${t.fileName.toLowerCase()}::${t.size}`);
+              if (!hit?.nativePath) return t;
+              return {
+                ...t,
+                nativePath: hit.nativePath,
+                nativeLyricPath: hit.nativeLyricPath ?? t.nativeLyricPath,
+              };
+            });
+            commitLibrary({...library, tracks: updatedTracks, updatedAt: new Date().toISOString()});
+          }
+          return matched > 0;
+        }
+        await openPendingScanWithDuplicateCheck(result, null);
+        return true;
+      } catch {
+        setIsScanning(false);
+        showToast('扫描本机 HexRiff 目录失败，请重试', 'warning');
+        return false;
+      }
+    },
+    [library, commitLibrary, showToast, bindScanToExistingTracks, openPendingScanWithDuplicateCheck]
   );
 
   // Relink all saved FileSystemDirectoryHandles on macOS desktop
@@ -994,13 +1098,15 @@ export function useMusicPlayer() {
       const now = new Date().toISOString();
       const audioMap = new Map<string, RuntimeAudioSource>(runtimeAudioRef.current);
       const fpMap = new Map<string, RuntimeAudioSource>(runtimeByFingerprintRef.current);
-      const lyricMap = new Map<string, File | FileSystemFileHandle>(runtimeLyricRef.current);
+      const lyricMap = new Map<string, File | FileSystemFileHandle | string>(
+        runtimeLyricRef.current
+      );
 
-      // Detect multi-folder selection via <input webkitdirectory multiple /> where entries
-      // already carry their own top-level folder names (e.g. "2001-犬[mp3]/01.mp3")
+      // Detect multi-folder selection via <input webkitdirectory multiple /> OR native iOS Documents
+      // where entries already carry their own top-level album folder names
       const isMultiFolderImport =
         !pendingScan.rootHandle &&
-        pendingScan.rootName === '本地音乐目录' &&
+        (pendingScan.rootName === '本地音乐目录' || pendingScan.sourceKind === 'tauri-native') &&
         pendingScan.audioFiles.some((e) => Boolean(e.folderPath));
 
       // Use disambiguated root name when same-named folder has DIFFERENT contents/path
@@ -1099,6 +1205,8 @@ export function useMusicPlayer() {
           size: entry.size,
           duration: demoOverride?.duration ?? 0,
           lyricPath: fullLyricPath,
+          nativePath: entry.nativePath,
+          nativeLyricPath: entry.nativeLyricPath,
           inlineLyrics: demoOverride?.lrc,
           staticCoverUrl: demoOverride?.coverUrl,
           lastModified: entry.lastModified,
@@ -1112,6 +1220,8 @@ export function useMusicPlayer() {
           src = {kind: 'handle', handle: entry.fileHandle};
         } else if (entry.file) {
           src = {kind: 'file', file: entry.file};
+        } else if (entry.nativePath) {
+          src = {kind: 'native-path', path: entry.nativePath};
         }
 
         if (src) {
@@ -1244,22 +1354,37 @@ export function useMusicPlayer() {
       }
 
       // 1. Check same-folder matched .lrc file first
-      if (currentTrack.lyricPath) {
+      if (currentTrack.lyricPath || currentTrack.nativeLyricPath) {
         const lrcHandleOrFile =
-          runtimeLyricRef.current.get(currentTrack.lyricPath) ??
-          runtimeLyricRef.current.get(
-            `__name__:${currentTrack.lyricPath.split('/').pop()?.toLowerCase() ?? ''}`
-          );
+          (currentTrack.lyricPath
+            ? runtimeLyricRef.current.get(currentTrack.lyricPath) ??
+              runtimeLyricRef.current.get(
+                `__name__:${currentTrack.lyricPath.split('/').pop()?.toLowerCase() ?? ''}`
+              )
+            : undefined) ?? currentTrack.nativeLyricPath;
         if (lrcHandleOrFile) {
           try {
-            const file =
-              lrcHandleOrFile instanceof File
-                ? lrcHandleOrFile
-                : await lrcHandleOrFile.getFile();
-            const buf = await file.arrayBuffer();
+            let buf: ArrayBuffer;
+            let lrcName = currentTrack.lyricPath?.split('/').pop() || '歌词.lrc';
+            if (typeof lrcHandleOrFile === 'string') {
+              const bytes = await readLocalLyricBytes(lrcHandleOrFile);
+              if (!bytes) throw new Error('Unable to read native lyric');
+              buf = bytes.buffer.slice(
+                bytes.byteOffset,
+                bytes.byteOffset + bytes.byteLength
+              ) as ArrayBuffer;
+              lrcName = lrcHandleOrFile.split('/').pop() || lrcName;
+            } else {
+              const file =
+                lrcHandleOrFile instanceof File
+                  ? lrcHandleOrFile
+                  : await lrcHandleOrFile.getFile();
+              buf = await file.arrayBuffer();
+              lrcName = file.name;
+            }
             const text = decodeLyricBuffer(buf);
             if (!cancelled) {
-              setParsedLyrics(parseLrc(text, `同名歌词 · ${file.name}`));
+              setParsedLyrics(parseLrc(text, `同名歌词 · ${lrcName}`));
               return;
             }
           } catch {
@@ -1360,20 +1485,27 @@ export function useMusicPlayer() {
       if (!audioEl) return;
 
       try {
-        let blob: Blob;
-        if (source.kind === 'demo-blob') {
-          blob = source.blob;
-        } else if (source.kind === 'file') {
-          blob = source.file;
-        } else {
-          blob = await source.handle.getFile();
-        }
-
         if (activeObjectUrlRef.current) {
           URL.revokeObjectURL(activeObjectUrlRef.current);
+          activeObjectUrlRef.current = null;
         }
-        const url = URL.createObjectURL(blob);
-        activeObjectUrlRef.current = url;
+
+        let url: string;
+        if (source.kind === 'native-path') {
+          // Stream directly from local disk via Tauri asset:// protocol (supports iOS background & range seek)
+          url = convertNativeFileSrc(source.path);
+        } else {
+          let blob: Blob;
+          if (source.kind === 'demo-blob') {
+            blob = source.blob;
+          } else if (source.kind === 'file') {
+            blob = source.file;
+          } else {
+            blob = await source.handle.getFile();
+          }
+          url = URL.createObjectURL(blob);
+          activeObjectUrlRef.current = url;
+        }
 
         audioEl.src = url;
         syncAudioVolume(volumeRef.current, isMutedRef.current);
@@ -1836,6 +1968,8 @@ export function useMusicPlayer() {
   useEffect(() => {
     const el = new Audio();
     el.preload = 'metadata';
+    el.setAttribute('playsinline', '');
+    el.setAttribute('webkit-playsinline', '');
     audioElRef.current = el;
     const engine = new AudioEffectsEngine();
     effectsEngineRef.current = engine;
@@ -1916,9 +2050,9 @@ export function useMusicPlayer() {
     }
   }, [currentTrack, getTrackCoverUrl, togglePlayPause, playPrev, playNext, seekTo]);
 
-  // Publish live lyrics state for the separate native Tauri desktop-lyrics window
+  // Publish live lyrics state for the separate native Tauri desktop-lyrics window (desktop only)
   useEffect(() => {
-    if (!isTauriRuntime() && !currentTrack) return;
+    if (!isTauriDesktop()) return;
     publishDesktopLyricsState({
       trackTitle: currentTrack?.title ?? '',
       artist: currentTrack?.artist ?? '',
@@ -2303,6 +2437,7 @@ export function useMusicPlayer() {
     isEnrichingTags,
     startDirectoryPickerImport,
     startFileListImport,
+    startIosNativeLibraryScan,
     startDemoImport,
     confirmPendingImport,
     relinkFromPendingScan,

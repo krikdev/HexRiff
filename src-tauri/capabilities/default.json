@@ -1,16 +1,9 @@
 {
-  "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "HexRiff main & native transparent desktop lyrics capabilities",
-  "windows": ["main", "desktop-lyrics"],
+  "description": "HexRiff cross-platform base capabilities (macOS, iOS, Windows, Linux)",
+  "platforms": ["macOS", "windows", "linux", "iOS", "android"],
+  "windows": ["main"],
   "permissions": [
-    "core:default",
-    "core:window:allow-start-dragging",
-    "core:window:allow-toggle-maximize",
-    "core:window:allow-set-ignore-cursor-events",
-    "core:window:allow-set-always-on-top",
-    "core:window:allow-close",
-    "core:window:allow-show",
-    "core:window:allow-hide"
+    "core:default"
   ]
 }

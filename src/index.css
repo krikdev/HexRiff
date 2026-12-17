@@ -28,6 +28,7 @@
     height: 100%;
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
   }
 
   .dark body {

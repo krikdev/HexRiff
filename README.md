@@ -5,7 +5,7 @@
 <h1 align="center">HexRiff</h1>
 
 <p align="center">
-  面向 macOS 与 iPhone 的本地目录结构音乐播放器（Web / PWA / macOS Tauri 原生桌面版）<br/>
+  面向 macOS 与 iPhone 的本地目录结构音乐播放器（Web / PWA / macOS & iOS Tauri 原生版）<br/>
   <strong>文件归文件，索引归索引 · 原生目录树 · 无损播放 · 专业音效与同步歌词 · 万首曲库流畅检索</strong>
 </p>
 
@@ -32,9 +32,10 @@
   - 自动匹配同目录同名 `.lrc`（UTF-8 / GBK 自动解码、双语同时间戳）及音频内嵌歌词，支持单曲级**歌词时间轴偏移微调（`±0.2s` / 重置，随索引持久化）**与**双语译文显示开关**。
   - **底栏词**：按相邻两句真实时间间隔匀速从右向左平滑滑动，当前演唱句加粗居中。
   - **桌面歌词 & 移动端封面歌词**：无边框透明三行自下而上平滑滚动（提前 `0.35s` 领唱），深色模式下自动提取专辑封面主色调呈现柔和环境微光，歌单自动生成 **4 宫格拼接封面**。
-- **Web / PWA 与 macOS 原生桌面双形态**：
+- **Web / PWA、macOS 桌面与 iOS 原生三端一体**：
   - 浏览器/PWA 端支持三栏自由拖拽调宽、XML / JSON 双格式跨端索引同步、轻量离线预缓存。
   - 内置 **Tauri v2 macOS 原生桌面工程**（`src-tauri/`），可一键打包为 `.app` / `.dmg`，解锁真正的系统级**纯透明无边框、鼠标穿透、跨应用置顶桌面歌词**。
+  - 内置 **Tauri v2 iOS 原生 App 支持**（iOS 14+，iPhone / iPad），直连「文件」App `我的 iPhone → HexRiff` 共享目录实现**免重复授权持久曲库**、后台与锁屏持续播放及灵动岛安全区适配。
 
 ---
 
@@ -59,7 +60,7 @@
 - **虚拟滚动与图标**：`@tanstack/react-virtual` + `lucide-react`
 - **音频引擎**：HTML5 `<audio>` + Web Audio API（6 段 `BiquadFilterNode` + 立体声 `ConvolverNode` + `DynamicsCompressorNode` + `AnalyserNode`）+ Media Session API
 - **离线与跨端**：`vite-plugin-pwa` (Workbox)、File System Access API / `webkitdirectory`、IndexedDB、纯前端 ID3v2 / FLAC / M4A 标签与 LRC 解析器
-- **原生桌面端**：Tauri v2（Rust + `macos-private-api` 透明无边框置顶窗）
+- **原生端（macOS & iOS）**：Tauri v2（Rust + macOS 透明无边框置顶窗 + iOS 文档目录扫描与 `asset://` 原生流式播放）
 
 ---
 
@@ -133,6 +134,33 @@ npm run tauri:build  # 编译生成 .app 与 .dmg 安装包
 
 ---
 
+## iOS 原生 App 打包（Tauri v2 · iPhone & iPad）
+
+如需编译真正的 iOS 原生 App（支持「文件」App 目录持久化免重复授权、后台锁屏播放、灵动岛安全区适配）：
+
+### 1. 安装 iOS 编译前置工具（仅首次，需 macOS + 完整版 Xcode）
+
+```bash
+# 切换到完整版 Xcode（需从 App Store 安装 Xcode）
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+# 添加 Rust iOS 编译目标
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+```
+
+### 2. 一键初始化权限、调试与构建 `.ipa`
+
+```bash
+npm install
+npm run tauri:ios:init   # 生成 Xcode 工程并自动注入后台播放与「文件」App 共享权限
+npm run tauri:ios:dev    # 在 iOS 模拟器或真机上热重载调试
+npm run tauri:ios:build  # 打包生成 iOS .ipa 安装包
+```
+
+安装到 iPhone 后，通过 Finder 或系统「文件」App 将音乐文件夹放入 **「我的 iPhone → HexRiff」**，在 App 内一键扫描即可离线播放，详细步骤请参阅 [iOS 原生 App 构建与使用指南](doc/ios-native-app.md)。
+
+---
+
 ## macOS ↔ iPhone 双端同步推荐流程
 
 1. 将本地音乐目录通过 iCloud Drive、Syncthing、局域网或数据线同步到 macOS 与 iPhone。
@@ -146,6 +174,7 @@ npm run tauri:build  # 编译生成 .app 与 .dmg 安装包
 - [用户需求文档（PRD）](doc/requirements.md)
 - [技术规格说明书（Spec）](doc/spec.md)
 - [macOS 原生桌面版（Tauri v2）构建指南](doc/macos-desktop-app.md)
+- [iOS 原生 App（Tauri v2）构建与使用指南](doc/ios-native-app.md)
 - [工程规范与交互红线](doc/rules/)
   - [架构与状态管理规范](doc/rules/architecture-and-state.md)
   - [UI 设计与交互契约规范](doc/rules/ui-and-interaction.md)

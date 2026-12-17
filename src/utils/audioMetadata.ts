@@ -18,6 +18,7 @@ export const SUPPORTED_AUDIO_EXTENSIONS = new Set([
   'ogg',
   'opus',
   'alac',
+  'caf',
 ]);
 
 export function getExtension(fileName: string): string {

@@ -41,6 +41,10 @@ export interface TrackMeta {
   duration: number;
   /** Relative path to matched .lrc file in same folder if found */
   lyricPath?: string;
+  /** Native absolute path on iOS / macOS Tauri runtime for zero-relink persistent playback */
+  nativePath?: string;
+  /** Native absolute path to matched .lrc file on iOS / macOS Tauri runtime */
+  nativeLyricPath?: string;
   /** Embedded or manually attached raw LRC/text lyrics */
   inlineLyrics?: string;
   /** Per-track lyric timing offset in seconds (+ advances lyrics, - delays lyrics) */
@@ -93,7 +97,9 @@ export interface ScanFileEntry {
   format: AudioFormat;
   file?: File;
   fileHandle?: FileSystemFileHandle;
+  nativePath?: string;
   lyricPath?: string;
+  nativeLyricPath?: string;
 }
 
 export interface ScanTreeNode {
@@ -112,8 +118,8 @@ export interface ScanResult {
   rootHandle?: FileSystemDirectoryHandle;
   tree: ScanTreeNode;
   audioFiles: ScanFileEntry[];
-  lyricMap: Map<string, File | FileSystemFileHandle>;
-  sourceKind: 'fs-access' | 'file-input' | 'demo';
+  lyricMap: Map<string, File | FileSystemFileHandle | string>;
+  sourceKind: 'fs-access' | 'file-input' | 'demo' | 'tauri-native';
 }
 
 export interface LyricLine {
@@ -131,4 +137,5 @@ export interface ParsedLyrics {
 export type RuntimeAudioSource =
   | { kind: 'file'; file: File }
   | { kind: 'handle'; handle: FileSystemFileHandle }
-  | { kind: 'demo-blob'; blob: Blob };
+  | { kind: 'demo-blob'; blob: Blob }
+  | { kind: 'native-path'; path: string };

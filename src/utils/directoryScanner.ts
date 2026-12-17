@@ -11,6 +11,7 @@ import {
   isSupportedAudioFile,
   stripExtension,
 } from './audioMetadata';
+import {NativeAudioEntry} from './tauriBridge';
 
 interface DirectoryPickerWindow extends Window {
   showDirectoryPicker?: (options?: {
@@ -280,6 +281,59 @@ export function scanFromFileList(fileList: FileList | File[]): ScanResult {
     audioFiles,
     lyricMap,
     sourceKind: 'file-input',
+  };
+}
+
+/**
+ * Convert native Rust directory entries (e.g. iOS Files App -> On My iPhone -> HexRiff)
+ * into a standard ScanResult preserving full folder hierarchy and native absolute paths.
+ */
+export function scanFromNativeEntries(
+  rootName: string,
+  entries: NativeAudioEntry[]
+): ScanResult {
+  const audioFiles: ScanFileEntry[] = [];
+  const lyricByKey = new Map<string, {relPath: string; absPath: string}>();
+  const lyricMap = new Map<string, File | FileSystemFileHandle | string>();
+
+  for (const item of entries) {
+    const relPath = normalizePath(item.relativePath);
+    const {folderPath, fileName} = getFolderAndFileName(relPath);
+    if (item.isLyric || isLyricFile(fileName)) {
+      lyricMap.set(relPath, item.absolutePath);
+      lyricByKey.set(lyricLookupKey(folderPath, fileName), {
+        relPath,
+        absPath: item.absolutePath,
+      });
+    } else if (isSupportedAudioFile(fileName)) {
+      audioFiles.push({
+        relativePath: relPath,
+        folderPath,
+        fileName,
+        size: item.size,
+        lastModified: item.lastModified,
+        format: detectAudioFormat(fileName),
+        nativePath: item.absolutePath,
+      });
+    }
+  }
+
+  for (const entry of audioFiles) {
+    const key = lyricLookupKey(entry.folderPath, entry.fileName);
+    const matched = lyricByKey.get(key);
+    if (matched) {
+      entry.lyricPath = matched.relPath;
+      entry.nativeLyricPath = matched.absPath;
+    }
+  }
+
+  const tree = buildScanTreeFromEntries(rootName, audioFiles);
+  return {
+    rootName,
+    tree,
+    audioFiles,
+    lyricMap,
+    sourceKind: 'tauri-native',
   };
 }
 

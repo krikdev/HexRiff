@@ -1,12 +1,28 @@
 import {LyricLine} from '../types/music';
 
 /**
- * Runtime bridge between HexRiff Web/PWA frontend and the optional Tauri v2 macOS native shell.
+ * Runtime bridge between HexRiff Web/PWA frontend and the optional Tauri v2 macOS & iOS native shells.
  * In regular browsers / PWAs, every function safely no-ops with zero runtime overhead.
  */
 
 interface TauriInternals {
   invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  convertFileSrc?: (filePath: string, protocol?: string) => string;
+}
+
+export interface NativeAudioEntry {
+  relativePath: string;
+  absolutePath: string;
+  fileName: string;
+  size: number;
+  lastModified: number;
+  isLyric: boolean;
+}
+
+export interface NativeFolderScanResult {
+  rootName: string;
+  rootPath: string;
+  entries: NativeAudioEntry[];
 }
 
 function getTauriInternals(): TauriInternals | null {
@@ -22,6 +38,26 @@ export function isTauriRuntime(): boolean {
   return Boolean(getTauriInternals()?.invoke);
 }
 
+/**
+ * Detects iPhone / iPad / iPod (including iPadOS reporting MacIntel with touch points).
+ */
+export function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
+/** True ONLY when running inside the native Tauri v2 iOS app on iPhone or iPad. */
+export function isTauriIOS(): boolean {
+  return isTauriRuntime() && isIOSDevice();
+}
+
+/** True ONLY when running inside the native Tauri v2 desktop app (macOS / Windows / Linux). */
+export function isTauriDesktop(): boolean {
+  return isTauriRuntime() && !isIOSDevice();
+}
+
 export async function invokeTauri<T = unknown>(
   command: string,
   args?: Record<string, unknown>
@@ -35,15 +71,41 @@ export async function invokeTauri<T = unknown>(
   }
 }
 
+/**
+ * Converts a local filesystem path into a streamable Tauri asset:// URL for <audio> playback.
+ */
+export function convertNativeFileSrc(filePath: string): string {
+  const internals = getTauriInternals();
+  if (internals?.convertFileSrc) {
+    return internals.convertFileSrc(filePath, 'asset');
+  }
+  return `asset://localhost/${encodeURIComponent(filePath)}`;
+}
+
+export async function scanIosDocumentsLibrary(): Promise<NativeFolderScanResult | null> {
+  return invokeTauri<NativeFolderScanResult>('scan_ios_documents_library');
+}
+
+export async function readLocalLyricBytes(absolutePath: string): Promise<Uint8Array | null> {
+  const bytes = await invokeTauri<number[]>('read_local_lyric_bytes', {
+    absolutePath,
+  });
+  if (!bytes || !Array.isArray(bytes)) return null;
+  return new Uint8Array(bytes);
+}
+
 export async function toggleNativeDesktopLyrics(): Promise<boolean | null> {
+  if (!isTauriDesktop()) return null;
   return invokeTauri<boolean>('toggle_desktop_lyrics');
 }
 
 export async function closeNativeDesktopLyrics(): Promise<void> {
+  if (!isTauriDesktop()) return;
   await invokeTauri('close_desktop_lyrics');
 }
 
 export async function setNativeLyricsClickThrough(enabled: boolean): Promise<void> {
+  if (!isTauriDesktop()) return;
   await invokeTauri('set_lyrics_click_through', {enabled});
 }
 

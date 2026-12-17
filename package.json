@@ -10,7 +10,10 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "tauri:dev": "npx @tauri-apps/cli@^2 dev",
-    "tauri:build": "npx @tauri-apps/cli@^2 build"
+    "tauri:build": "npx @tauri-apps/cli@^2 build",
+    "tauri:ios:init": "node scripts/ios-setup.mjs",
+    "tauri:ios:dev": "npx @tauri-apps/cli@^2 ios dev",
+    "tauri:ios:build": "npx @tauri-apps/cli@^2 ios build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

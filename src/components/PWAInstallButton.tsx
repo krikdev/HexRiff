@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {Download, Share, PlusSquare, X, WifiOff} from 'lucide-react';
 import {useOnlineStatus, usePWAInstall} from '../hooks/usePWAInstall';
+import {isTauriRuntime} from '../utils/tauriBridge';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
@@ -10,7 +11,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({compact = fal
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
-  if (isInstalled) {
+  if (isInstalled || isTauriRuntime()) {
     return null;
   }
 

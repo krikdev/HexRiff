@@ -1,0 +1,15 @@
+{
+  "identifier": "desktop",
+  "description": "HexRiff desktop window controls & transparent floating lyrics capabilities",
+  "platforms": ["macOS", "windows", "linux"],
+  "windows": ["main", "desktop-lyrics"],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-set-ignore-cursor-events",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-close",
+    "core:window:allow-show",
+    "core:window:allow-hide"
+  ]
+}

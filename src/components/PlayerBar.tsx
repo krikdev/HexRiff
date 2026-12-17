@@ -33,7 +33,8 @@ import {formatDuration} from '../utils/audioMetadata';
 import {findActiveLyricIndex} from '../utils/lrcParser';
 import {
   closeNativeDesktopLyrics,
-  isTauriRuntime,
+  isTauriDesktop,
+  isTauriIOS,
   publishNativeLyricsLocked,
   setNativeLyricsClickThrough,
   subscribeNativeLyricsClosed,
@@ -189,7 +190,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
 
   // Sync when user closes or locks the macOS native floating lyrics window
   useEffect(() => {
-    if (!isTauriRuntime()) return;
+    if (!isTauriDesktop()) return;
     const unsubClosed = subscribeNativeLyricsClosed(() => {
       setNativeLyricsOpen(false);
       setNativeLyricsLocked(false);
@@ -206,10 +207,10 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     };
   }, [onNotify]);
 
-  const isCrossAppOpen = isTauriRuntime() ? nativeLyricsOpen : isPipLyricsOpen;
+  const isCrossAppOpen = isTauriDesktop() ? nativeLyricsOpen : isPipLyricsOpen;
 
   const closeCrossAppLyrics = useCallback(async () => {
-    if (isTauriRuntime()) {
+    if (isTauriDesktop()) {
       setNativeLyricsOpen(false);
       setNativeLyricsLocked(false);
       publishNativeLyricsLocked(false);
@@ -220,7 +221,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   }, [isPipLyricsOpen, closePipLyrics]);
 
   const handleToggleNativeLyricsLock = async () => {
-    if (!isTauriRuntime() || !nativeLyricsOpen) return;
+    if (!isTauriDesktop() || !nativeLyricsOpen) return;
     const nextLocked = !nativeLyricsLocked;
     setNativeLyricsLocked(nextLocked);
     publishNativeLyricsLocked(nextLocked);
@@ -259,7 +260,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   const handleCrossAppLyrics = async () => {
     if (isCrossAppOpen) {
       await closeCrossAppLyrics();
-      if (isTauriRuntime()) {
+      if (isTauriDesktop()) {
         onNotify('已关闭原生桌面歌词');
       }
       return;
@@ -267,7 +268,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     // Turn off the other two lyric displays before opening cross-app lyrics
     setShowBottomBarLyric(false);
     setShowFloatingLyrics(false);
-    if (isTauriRuntime()) {
+    if (isTauriDesktop()) {
       setNativeLyricsLocked(false);
       publishNativeLyricsLocked(false);
       const opened = await toggleNativeDesktopLyrics();
@@ -519,25 +520,27 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <span className="hidden xl:inline">桌面词</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => void handleCrossAppLyrics()}
-              title={
-                isTauriRuntime()
-                  ? '开启 / 关闭 macOS 原生透明无边框桌面歌词（自动关闭其他桌面歌词）'
-                  : '跨应用置顶小窗（自动关闭其他桌面歌词）'
-              }
-              aria-label="跨应用置顶歌词窗"
-              className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
-                isCrossAppOpen
-                  ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white'
-                  : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
-              }`}
-            >
-              <PictureInPicture2 className="w-3.5 h-3.5" />
-            </button>
+            {!isTauriIOS() && (
+              <button
+                type="button"
+                onClick={() => void handleCrossAppLyrics()}
+                title={
+                  isTauriDesktop()
+                    ? '开启 / 关闭 macOS 原生透明无边框桌面歌词（自动关闭其他桌面歌词）'
+                    : '跨应用置顶小窗（自动关闭其他桌面歌词）'
+                }
+                aria-label="跨应用置顶歌词窗"
+                className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
+                  isCrossAppOpen
+                    ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+                }`}
+              >
+                <PictureInPicture2 className="w-3.5 h-3.5" />
+              </button>
+            )}
 
-            {isTauriRuntime() && nativeLyricsOpen && (
+            {isTauriDesktop() && nativeLyricsOpen && (
               <button
                 type="button"
                 onClick={() => void handleToggleNativeLyricsLock()}

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {LibraryIndex} from '../types/music';
 import {supportsDirectoryPicker} from '../utils/directoryScanner';
+import {isTauriIOS} from '../utils/tauriBridge';
 import {PWAInstallButton} from './PWAInstallButton';
 
 interface SyncLibraryPanelProps {
@@ -24,6 +25,8 @@ interface SyncLibraryPanelProps {
   onPickDirectory: () => void;
   onPickFolderInput: () => void;
   onPickFilesInput: () => void;
+  onScanIosDocuments?: () => void;
+  onRelinkIosDocuments?: () => void;
   onRelinkDirectory: () => void;
   onRelinkFilesInput: () => void;
   onRestoreHandle: () => void;
@@ -41,6 +44,8 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
   onPickDirectory,
   onPickFolderInput,
   onPickFilesInput,
+  onScanIosDocuments,
+  onRelinkIosDocuments,
   onRelinkDirectory,
   onRelinkFilesInput,
   onRestoreHandle,
@@ -53,6 +58,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
 
   const canUseFsApi = supportsDirectoryPicker();
+  const isIosNative = isTauriIOS();
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-8">
@@ -117,7 +123,16 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
           1. 本地音频目录接入
         </h2>
         <div className="flex flex-wrap gap-2.5">
-          {canUseFsApi ? (
+          {isIosNative && onScanIosDocuments ? (
+            <button
+              type="button"
+              onClick={onScanIosDocuments}
+              className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+            >
+              <FolderPlus className="w-4 h-4" />
+              <span>扫描本机 HexRiff 音乐目录</span>
+            </button>
+          ) : canUseFsApi ? (
             <button
               type="button"
               onClick={onPickDirectory}
@@ -143,7 +158,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
           >
             <Upload className="w-4 h-4" />
-            <span>从文件选取音频 / LRC（iPhone 推荐）</span>
+            <span>{isIosNative ? '从「文件」临时选取音频 / LRC' : '从文件选取音频 / LRC（iPhone 推荐）'}</span>
           </button>
 
           {library && hasSavedDirHandle && (
@@ -170,16 +185,28 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
           {library && (
             <button
               type="button"
-              onClick={canUseFsApi ? onRelinkDirectory : onRelinkFilesInput}
+              onClick={
+                isIosNative && onRelinkIosDocuments
+                  ? onRelinkIosDocuments
+                  : canUseFsApi
+                  ? onRelinkDirectory
+                  : onRelinkFilesInput
+              }
               className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
             >
               <FolderSync className="w-4 h-4" />
-              <span>关联已同步的本地音频（保留现有歌单）</span>
+              <span>
+                {isIosNative
+                  ? '重新关联本机 HexRiff 目录音频'
+                  : '关联已同步的本地音频（保留现有歌单）'}
+              </span>
             </button>
           )}
         </div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
-          支持格式：MP3、FLAC、WAV、M4A、AAC、OGG、OPUS，并自动识别同目录同名 .lrc 同步歌词。
+          {isIosNative
+            ? 'iOS 原生提示：通过 iPhone「文件」App、隔空投送或访达，将音乐文件夹放入「我的 iPhone → HexRiff」目录，即可一次扫描、重启免授权并支持后台锁屏播放。'
+            : '支持格式：MP3、FLAC、WAV、M4A、AAC、OGG、OPUS，并自动识别同目录同名 .lrc 同步歌词。'}
         </p>
       </section>
 

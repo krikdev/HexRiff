@@ -27,7 +27,7 @@ import {TrackListView} from './components/TrackListView';
 import {useMusicPlayer} from './hooks/useMusicPlayer';
 import {extractCoverGlowRgb} from './utils/coverColor';
 import {findFolderNode, supportsDirectoryPicker} from './utils/directoryScanner';
-import {isTauriRuntime} from './utils/tauriBridge';
+import {isTauriDesktop, isTauriIOS} from './utils/tauriBridge';
 
 type ActiveView =
   | {type: 'folder'; path: string}
@@ -53,7 +53,8 @@ export default function App() {
 
 function HexRiffMainApp() {
   const player = useMusicPlayer();
-  const isTauri = isTauriRuntime();
+  const isTauriDesktopApp = isTauriDesktop();
+  const isTauriIosApp = isTauriIOS();
   const [activeView, setActiveView] = useState<ActiveView>({type: 'folder', path: ''});
   const [desktopSideTab, setDesktopSideTab] = useState<'lyrics' | 'queue' | null>('lyrics');
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
@@ -271,7 +272,9 @@ function HexRiffMainApp() {
   }, [player.library, activeView]);
 
   const handleTriggerPrimaryImport = () => {
-    if (canUseFsApi) {
+    if (isTauriIosApp) {
+      void player.startIosNativeLibraryScan(false);
+    } else if (canUseFsApi) {
       void player.startDirectoryPickerImport(() => folderInputRef.current?.click());
     } else {
       folderInputRef.current?.click();
@@ -279,7 +282,9 @@ function HexRiffMainApp() {
   };
 
   const handleTriggerRelink = () => {
-    if (player.savedDirHandle) {
+    if (isTauriIosApp) {
+      void player.startIosNativeLibraryScan(true);
+    } else if (player.savedDirHandle) {
       void player.restoreSavedDirectoryAccess();
     } else if (canUseFsApi) {
       void player.relinkWithDirectoryPicker(() => relinkFolderInputRef.current?.click());
@@ -312,8 +317,8 @@ function HexRiffMainApp() {
     <div className="h-dvh flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] text-[#111318] dark:text-[#F3F4F6] overflow-hidden">
       <OfflineIndicator />
 
-      {/* macOS Native Tauri Titlebar Clearance & Full-Width Draggable Window Header */}
-      {isTauri && (
+      {/* macOS Native Tauri Titlebar Clearance & Full-Width Draggable Window Header (Desktop only) */}
+      {isTauriDesktopApp && (
         <div
           data-tauri-drag-region
           className="hidden lg:flex h-7 w-full shrink-0 bg-white dark:bg-[#101218] border-b border-black/[0.06] dark:border-white/[0.06] select-none items-center justify-center"
@@ -373,37 +378,39 @@ function HexRiffMainApp() {
         }}
       />
 
-      {/* MOBILE TOP APP BAR (< lg, compact 52px) */}
-      <header className="lg:hidden flex items-center justify-between gap-3 px-4 h-[52px] border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#101218]/90 backdrop-blur-md shrink-0 z-20 pt-safe">
-        <button
-          type="button"
-          onClick={() => setActiveView({type: 'folder', path: ''})}
-          className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0"
-        >
-          <BrandIcon className="w-7 h-7" roundedClass="rounded-lg" />
-          <span>HexRiff</span>
-        </button>
-
-        <div className="flex items-center gap-1 shrink-0">
-          {player.library && player.library.tracks.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setGlobalSearchOpen(true)}
-              aria-label="全局搜索曲库"
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-          )}
-          <PWAInstallButton compact />
+      {/* MOBILE TOP APP BAR (< lg, respects iPhone Dynamic Island & Notch safe-area-inset-top) */}
+      <header className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#101218]/90 backdrop-blur-md shrink-0 z-20 pt-safe">
+        <div className="flex items-center justify-between gap-3 px-4 h-[52px]">
           <button
             type="button"
-            onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
-            aria-label={player.theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+            onClick={() => setActiveView({type: 'folder', path: ''})}
+            className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0"
           >
-            {player.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <BrandIcon className="w-7 h-7" roundedClass="rounded-lg" />
+            <span>HexRiff</span>
           </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {player.library && player.library.tracks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setGlobalSearchOpen(true)}
+                aria-label="全局搜索曲库"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
+            <PWAInstallButton compact />
+            <button
+              type="button"
+              onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
+              aria-label={player.theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+            >
+              {player.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -424,7 +431,7 @@ function HexRiffMainApp() {
               <BrandIcon className="w-8 h-8" roundedClass="rounded-lg" />
               <span>HexRiff</span>
             </button>
-            {isTauri && <div data-tauri-drag-region className="flex-1 h-full" />}
+            {isTauriDesktopApp && <div data-tauri-drag-region className="flex-1 h-full" />}
             <button
               type="button"
               onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
@@ -731,6 +738,8 @@ function HexRiffMainApp() {
                   }
                   onPickFolderInput={() => folderInputRef.current?.click()}
                   onPickFilesInput={() => filesInputRef.current?.click()}
+                  onScanIosDocuments={() => void player.startIosNativeLibraryScan(false)}
+                  onRelinkIosDocuments={() => void player.startIosNativeLibraryScan(true)}
                   onRelinkDirectory={() =>
                     void player.relinkWithDirectoryPicker(() =>
                       relinkFolderInputRef.current?.click()
@@ -758,7 +767,9 @@ function HexRiffMainApp() {
                   按原有目录结构，聆听你的本地音乐
                 </h1>
                 <p className="mt-3 text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed max-w-md">
-                  选择本地音乐根目录，自由排除不需要的子目录或文件。仅保存轻量路径索引，原音频文件不移动、不复制，支持 MP3、FLAC、WAV、M4A 与同名 .lrc 同步歌词。
+                  {isTauriIosApp
+                    ? '将专辑文件夹放入 iPhone「文件」App → 我的 iPhone → HexRiff，即可按原目录结构直接扫描播放，重启免重新授权并支持后台锁屏播控。'
+                    : '选择本地音乐根目录，自由排除不需要的子目录或文件。仅保存轻量路径索引，原音频文件不移动、不复制，支持 MP3、FLAC、WAV、M4A 与同名 .lrc 同步歌词。'}
                 </p>
 
                 <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
@@ -768,7 +779,7 @@ function HexRiffMainApp() {
                     className="w-full sm:w-auto h-11 px-6 rounded-xl bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
                   >
                     <FolderPlus className="w-4 h-4" />
-                    <span>选择本地音乐目录</span>
+                    <span>{isTauriIosApp ? '扫描本机 HexRiff 目录' : '选择本地音乐目录'}</span>
                   </button>
 
                   <button
@@ -777,7 +788,7 @@ function HexRiffMainApp() {
                     className="w-full sm:w-auto h-11 px-5 rounded-xl border border-black/12 dark:border-white/12 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                   >
                     <Upload className="w-4 h-4" />
-                    <span>从文件选取（iPhone）</span>
+                    <span>{isTauriIosApp ? '从「文件」临时选取音频' : '从文件选取（iPhone）'}</span>
                   </button>
                 </div>
 
