@@ -56,6 +56,7 @@ interface UseLibraryImportParams {
   clearPlaybackError: () => void;
   stopCurrentPlayback: (clearLyrics?: boolean) => void;
   pruneQueueTrackIds: (removeSet: Set<string>) => void;
+  retainQueueTrackIds: (validSet: Set<string>) => void;
   remapQueueTrackIds: (idRemap: Map<string, string>) => void;
   resetQueueState: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
@@ -80,6 +81,7 @@ export function useLibraryImport({
   clearPlaybackError,
   stopCurrentPlayback,
   pruneQueueTrackIds,
+  retainQueueTrackIds,
   remapQueueTrackIds,
   resetQueueState,
   showToast,
@@ -664,7 +666,19 @@ export function useLibraryImport({
           : library.playlists;
 
       if (removedIds.size > 0) {
+        for (const id of removedIds) {
+          deletedTrackIdsRef.current.add(id);
+          const coverUrl = coverUrlMapRef.current.get(id);
+          if (coverUrl) {
+            URL.revokeObjectURL(coverUrl);
+            coverUrlMapRef.current.delete(id);
+          }
+        }
+        bumpCoverVersion();
         pruneQueueTrackIds(removedIds);
+        if (currentTrackIdRef.current && removedIds.has(currentTrackIdRef.current)) {
+          stopCurrentPlayback(true);
+        }
       }
 
       const preservedFolders = collectAllFolderPathsFromLibrary(
@@ -713,7 +727,11 @@ export function useLibraryImport({
     runtimeByFingerprintRef,
     runtimeLyricRef,
     bumpAudioSourceVersion,
+    bumpCoverVersion,
+    coverUrlMapRef,
     clearPlaybackError,
+    currentTrackIdRef,
+    stopCurrentPlayback,
     pruneQueueTrackIds,
     commitLibrary,
     showToast,
@@ -1055,6 +1073,24 @@ export function useLibraryImport({
         const parsed = parseLibraryContent(text);
         libraryResetVersionRef.current += 1;
         deletedTrackIdsRef.current.clear();
+
+        const validIds = new Set(parsed.tracks.map((t) => t.id));
+        if (currentTrackIdRef.current && !validIds.has(currentTrackIdRef.current)) {
+          stopCurrentPlayback(true);
+        }
+        retainQueueTrackIds(validIds);
+
+        let revokedAnyCover = false;
+        coverUrlMapRef.current.forEach((url, id) => {
+          if (!validIds.has(id)) {
+            URL.revokeObjectURL(url);
+            coverUrlMapRef.current.delete(id);
+            revokedAnyCover = true;
+          }
+        });
+        if (revokedAnyCover) bumpCoverVersion();
+        clearPlaybackError();
+
         commitLibrary(parsed);
         const alreadyLinked = parsed.tracks.filter((t) =>
           runtimeAudioRef.current.has(t.relativePath)
@@ -1069,7 +1105,17 @@ export function useLibraryImport({
         showToast((err as Error).message || '索引文件解析失败', 'warning');
       }
     },
-    [commitLibrary, runtimeAudioRef, showToast]
+    [
+      commitLibrary,
+      runtimeAudioRef,
+      currentTrackIdRef,
+      stopCurrentPlayback,
+      retainQueueTrackIds,
+      coverUrlMapRef,
+      bumpCoverVersion,
+      clearPlaybackError,
+      showToast,
+    ]
   );
 
   // Delete selected tracks from library index (never touches real local audio files or parent folders)

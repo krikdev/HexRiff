@@ -58,15 +58,23 @@ export const AudioSpectrum: React.FC<AudioSpectrumProps> = ({
     };
     syncCanvasMetrics(cssWidth, cssHeight);
 
+    const scheduleRedraw = () => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
+    };
+
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
       syncCanvasMetrics(entry.contentRect.width, entry.contentRect.height);
+      scheduleRedraw();
     });
     ro.observe(canvas);
 
     const mo = new MutationObserver(() => {
       accentColor = resolveAccentColor();
+      scheduleRedraw();
     });
     mo.observe(document.documentElement, {
       attributes: true,
@@ -74,6 +82,7 @@ export const AudioSpectrum: React.FC<AudioSpectrumProps> = ({
     });
 
     const renderFrame = (timeMs: number) => {
+      rafId = 0;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = cssWidth;
       const height = cssHeight;
@@ -126,9 +135,12 @@ export const AudioSpectrum: React.FC<AudioSpectrumProps> = ({
       }
     };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    scheduleRedraw();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       ro.disconnect();
       mo.disconnect();
     };

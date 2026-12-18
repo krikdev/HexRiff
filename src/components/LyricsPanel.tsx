@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef} from 'react';
 import {FileText, Languages, Minus, Plus, RotateCcw, Upload} from 'lucide-react';
 import {usePlaybackTime} from '../hooks/usePlaybackTime';
 import {ParsedLyrics, TrackMeta} from '../types/music';
@@ -37,7 +37,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const userScrollingUntilRef = useRef<number>(0);
-  const [manualScrollActive, setManualScrollActive] = useState(false);
 
   const effectiveTime = Math.max(0, activeTime + lyricOffsetSec);
 
@@ -68,10 +67,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
 
   const handleManualScroll = () => {
     userScrollingUntilRef.current = Date.now() + 3500;
-    if (!manualScrollActive) {
-      setManualScrollActive(true);
-      window.setTimeout(() => setManualScrollActive(false), 3600);
-    }
   };
 
   if (!track) {

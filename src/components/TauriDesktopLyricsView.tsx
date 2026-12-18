@@ -52,17 +52,18 @@ export const TauriDesktopLyricsView: React.FC = () => {
         setNowMs(Date.now());
       },
       (clock) => {
-        setState((prev) =>
-          prev
-            ? {
-                ...prev,
-                currentTime: clock.currentTime,
-                duration: clock.duration,
-                isPlaying: clock.isPlaying,
-                updatedAt: clock.updatedAt,
-              }
-            : prev
-        );
+        setState((prev) => {
+          if (!prev) return prev;
+          if (clock.trackId !== prev.trackId) return prev;
+          if (clock.updatedAt < prev.updatedAt) return prev;
+          return {
+            ...prev,
+            currentTime: clock.currentTime,
+            duration: clock.duration,
+            isPlaying: clock.isPlaying,
+            updatedAt: clock.updatedAt,
+          };
+        });
         setNowMs(Date.now());
       }
     );

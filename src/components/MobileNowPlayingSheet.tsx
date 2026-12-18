@@ -12,6 +12,7 @@ import {
   SkipBack,
   SkipForward,
 } from 'lucide-react';
+import {usePlaybackTime} from '../hooks/usePlaybackTime';
 import {
   CustomEqSettings,
   ParsedLyrics,
@@ -36,9 +37,7 @@ interface MobileNowPlayingSheetProps {
   coverUrl: string | null;
   ambientRgb: string | null;
   isPlaying: boolean;
-  currentTime: number;
   safeDuration: number;
-  progressPercent: number;
   playMode: PlayMode;
   soundEffect: SoundEffectId;
   onChangeSoundEffect: (id: SoundEffectId) => void;
@@ -88,14 +87,78 @@ function playModeLabel(mode: PlayMode): string {
   return '列表循环';
 }
 
+const MobileSheetFloatingLyrics: React.FC<{
+  trackTitle: string;
+  parsedLyrics: ParsedLyrics | null;
+  safeDuration: number;
+  isPlaying: boolean;
+  lyricOffsetSec: number;
+  showBilingualLyrics: boolean;
+  onOpenFullLyrics: () => void;
+}> = ({
+  trackTitle,
+  parsedLyrics,
+  safeDuration,
+  isPlaying,
+  lyricOffsetSec,
+  showBilingualLyrics,
+  onOpenFullLyrics,
+}) => {
+  const currentTime = usePlaybackTime();
+  return (
+    <FloatingLyricsOverlay
+      visible
+      variant="mobile"
+      trackTitle={trackTitle}
+      parsedLyrics={parsedLyrics}
+      currentTime={currentTime}
+      duration={safeDuration}
+      isPlaying={isPlaying}
+      lyricOffsetSec={lyricOffsetSec}
+      showBilingualLyrics={showBilingualLyrics}
+      onOpenFullLyrics={onOpenFullLyrics}
+    />
+  );
+};
+
+const MobileSheetProgressScrubber: React.FC<{
+  safeDuration: number;
+  onSeek: (seconds: number) => void;
+}> = ({safeDuration, onSeek}) => {
+  const currentTime = usePlaybackTime();
+  const progressPercent = safeDuration > 0 ? Math.min(100, (currentTime / safeDuration) * 100) : 0;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="relative w-full h-5 flex items-center">
+        <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/15 overflow-hidden">
+          <div className="h-full bg-accent" style={{width: `${progressPercent}%`}} />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={safeDuration || 1}
+          step={0.1}
+          value={Math.min(currentTime, safeDuration || 1)}
+          onChange={(e) => onSeek(parseFloat(e.target.value))}
+          aria-label="播放进度"
+          className="audio-slider absolute inset-0 w-full h-full"
+        />
+      </div>
+      <div className="flex items-center justify-between text-xs font-mono-num text-neutral-500 dark:text-neutral-400">
+        <span>{formatDuration(currentTime)}</span>
+        <span>{formatDuration(safeDuration)}</span>
+      </div>
+    </div>
+  );
+};
+
 export const MobileNowPlayingSheet: React.FC<MobileNowPlayingSheetProps> = ({
   currentTrack,
   coverUrl,
   ambientRgb,
   isPlaying,
-  currentTime,
   safeDuration,
-  progressPercent,
   playMode,
   soundEffect,
   onChangeSoundEffect,
@@ -248,13 +311,10 @@ export const MobileNowPlayingSheet: React.FC<MobileNowPlayingSheetProps> = ({
               </button>
             </div>
 
-            <FloatingLyricsOverlay
-              visible
-              variant="mobile"
+            <MobileSheetFloatingLyrics
               trackTitle={currentTrack.title}
               parsedLyrics={parsedLyrics}
-              currentTime={currentTime}
-              duration={safeDuration}
+              safeDuration={safeDuration}
               isPlaying={isPlaying}
               lyricOffsetSec={lyricOffsetSec}
               showBilingualLyrics={showBilingualLyrics}
@@ -267,7 +327,6 @@ export const MobileNowPlayingSheet: React.FC<MobileNowPlayingSheetProps> = ({
           <LyricsPanel
             track={currentTrack}
             parsedLyrics={parsedLyrics}
-            currentTime={currentTime}
             lyricOffsetSec={lyricOffsetSec}
             showBilingualLyrics={showBilingualLyrics}
             onSeek={onSeek}
@@ -297,27 +356,7 @@ export const MobileNowPlayingSheet: React.FC<MobileNowPlayingSheetProps> = ({
 
       {/* Sheet transport controls */}
       <div className="relative z-10 px-6 pt-3 pb-6 border-t border-black/[0.06] dark:border-white/[0.06] shrink-0 space-y-4">
-        <div className="space-y-1.5">
-          <div className="relative w-full h-5 flex items-center">
-            <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/15 overflow-hidden">
-              <div className="h-full bg-accent" style={{width: `${progressPercent}%`}} />
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={safeDuration || 1}
-              step={0.1}
-              value={Math.min(currentTime, safeDuration || 1)}
-              onChange={(e) => onSeek(parseFloat(e.target.value))}
-              aria-label="播放进度"
-              className="audio-slider absolute inset-0 w-full h-full"
-            />
-          </div>
-          <div className="flex items-center justify-between text-xs font-mono-num text-neutral-500 dark:text-neutral-400">
-            <span>{formatDuration(currentTime)}</span>
-            <span>{formatDuration(safeDuration)}</span>
-          </div>
-        </div>
+        <MobileSheetProgressScrubber safeDuration={safeDuration} onSeek={onSeek} />
 
         <div className="flex items-center justify-between">
           <button

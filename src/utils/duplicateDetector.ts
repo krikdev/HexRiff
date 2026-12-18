@@ -320,7 +320,7 @@ export async function detectDirectoryDuplicates(
   // top-level folder whose contents/path are DIFFERENT (skip synthetic multi-folder container name)
   const isMultiFolderSelection =
     !scanResult.rootHandle &&
-    scanResult.rootName === '本地音乐目录' &&
+    (scanResult.rootName === '本地音乐目录' || scanResult.sourceKind === 'tauri-native') &&
     scanResult.audioFiles.some((e) => Boolean(e.folderPath));
   let effectiveRootName = defaultRoot;
   if (!isMultiFolderSelection && existingTopLevels.has(effectiveRootName)) {

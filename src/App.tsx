@@ -694,7 +694,7 @@ function HexRiffMainApp() {
           aria-orientation="vertical"
           aria-label="拖动调整左侧目录栏宽度（双击恢复默认）"
           title="左右拖动调整宽度，双击恢复默认"
-          onMouseDown={(e) => {
+          onPointerDown={(e) => {
             e.preventDefault();
             dragStartRef.current = {startX: e.clientX, startWidth: leftSidebarWidth};
             setResizingPane('left');
@@ -704,7 +704,7 @@ function HexRiffMainApp() {
             setLeftSidebarWidth(DEFAULT_LEFT_WIDTH);
             persistPaneLayout();
           }}
-          className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none shrink-0"
+          className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none touch-none shrink-0"
         >
           <span
             className={`w-[1px] h-full transition-colors ${
@@ -969,7 +969,7 @@ function HexRiffMainApp() {
               aria-orientation="vertical"
               aria-label="拖动调整右侧歌词队列栏宽度（双击恢复默认）"
               title="左右拖动调整宽度，双击恢复默认"
-              onMouseDown={(e) => {
+              onPointerDown={(e) => {
                 e.preventDefault();
                 dragStartRef.current = {startX: e.clientX, startWidth: rightSidebarWidth};
                 setResizingPane('right');
@@ -979,7 +979,7 @@ function HexRiffMainApp() {
                 setRightSidebarWidth(DEFAULT_RIGHT_WIDTH);
                 persistPaneLayout();
               }}
-              className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none shrink-0"
+              className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none touch-none shrink-0"
             >
               <span
                 className={`w-[1px] h-full transition-colors ${

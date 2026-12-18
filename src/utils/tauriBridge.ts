@@ -110,6 +110,7 @@ export async function setNativeLyricsClickThrough(enabled: boolean): Promise<voi
 }
 
 export interface NativeLyricsSyncPayload {
+  trackId: string;
   trackTitle: string;
   artist: string;
   lines: LyricLine[];
@@ -123,6 +124,7 @@ export interface NativeLyricsSyncPayload {
 }
 
 export interface NativeLyricsClockPayload {
+  trackId: string;
   currentTime: number;
   duration: number;
   isPlaying: boolean;
@@ -136,18 +138,27 @@ const LYRICS_LOCKED_STORAGE_KEY = 'hexriff_native_lyrics_locked';
 
 /**
  * Publishes track metadata & full lyric lines for the separate frameless Tauri desktop-lyrics window.
- * Called only when track, lyrics, offset, or bilingual mode changes (not on 4Hz timeupdate ticks).
+ * Also resets the lightweight clock channel to match the same trackId & timestamp so stale clock
+ * snapshots from the previous track can never overwrite a freshly switched track.
  */
 export function publishDesktopLyricsState(payload: NativeLyricsSyncPayload): void {
   try {
     window.localStorage.setItem(LYRICS_SYNC_STORAGE_KEY, JSON.stringify(payload));
+    const syncedClock: NativeLyricsClockPayload = {
+      trackId: payload.trackId,
+      currentTime: payload.currentTime,
+      duration: payload.duration,
+      isPlaying: payload.isPlaying,
+      updatedAt: payload.updatedAt,
+    };
+    window.localStorage.setItem(LYRICS_CLOCK_STORAGE_KEY, JSON.stringify(syncedClock));
   } catch {
     // ignore quota errors
   }
 }
 
 /**
- * Publishes lightweight (~70B) playback clock updates without re-serializing lyric lines.
+ * Publishes lightweight (~90B) playback clock updates without re-serializing lyric lines.
  */
 export function publishDesktopLyricsClock(clock: NativeLyricsClockPayload): void {
   try {
@@ -165,7 +176,16 @@ export function readDesktopLyricsState(): NativeLyricsSyncPayload | null {
     const rawClock = window.localStorage.getItem(LYRICS_CLOCK_STORAGE_KEY);
     if (rawClock) {
       const clock = JSON.parse(rawClock) as NativeLyricsClockPayload;
-      if (clock && typeof clock.updatedAt === 'number' && clock.updatedAt >= base.updatedAt) {
+      const sameTrack =
+        typeof clock.trackId === 'string' && typeof base.trackId === 'string'
+          ? clock.trackId === base.trackId
+          : true;
+      if (
+        clock &&
+        sameTrack &&
+        typeof clock.updatedAt === 'number' &&
+        clock.updatedAt > base.updatedAt
+      ) {
         return {
           ...base,
           currentTime: clock.currentTime,

@@ -111,6 +111,129 @@ function playModeLabel(mode: PlayMode): string {
   return '列表循环';
 }
 
+const DesktopProgressScrubber: React.FC<{
+  safeDuration: number;
+  disabled: boolean;
+  onSeek: (seconds: number) => void;
+}> = ({safeDuration, disabled, onSeek}) => {
+  const currentTime = usePlaybackTime();
+  const progressPercent = safeDuration > 0 ? Math.min(100, (currentTime / safeDuration) * 100) : 0;
+
+  return (
+    <div className="w-full flex items-center gap-2.5">
+      <span className="text-[11px] font-mono-num text-neutral-500 dark:text-neutral-400 w-10 text-right shrink-0">
+        {formatDuration(currentTime)}
+      </span>
+      <div className="relative flex-1 h-4 flex items-center">
+        <div className="w-full h-1 rounded-full bg-black/10 dark:bg-white/12 overflow-hidden">
+          <div className="h-full bg-accent" style={{width: `${progressPercent}%`}} />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={safeDuration || 1}
+          step={0.1}
+          value={Math.min(currentTime, safeDuration || 1)}
+          disabled={disabled}
+          onChange={(e) => onSeek(parseFloat(e.target.value))}
+          aria-label="播放进度"
+          className="audio-slider absolute inset-0 w-full h-full opacity-100"
+        />
+      </div>
+      <span className="text-[11px] font-mono-num text-neutral-500 dark:text-neutral-400 w-10 shrink-0">
+        {formatDuration(safeDuration)}
+      </span>
+    </div>
+  );
+};
+
+const DesktopLyricsStrip: React.FC<{
+  mode: 'floating' | 'marquee';
+  trackTitle: string;
+  parsedLyrics: ParsedLyrics | null;
+  safeDuration: number;
+  isPlaying: boolean;
+  lyricOffsetSec: number;
+  showBilingualLyrics: boolean;
+  onSeek: (seconds: number) => void;
+  onOpenFullLyrics: () => void;
+}> = ({
+  mode,
+  trackTitle,
+  parsedLyrics,
+  safeDuration,
+  isPlaying,
+  lyricOffsetSec,
+  showBilingualLyrics,
+  onSeek,
+  onOpenFullLyrics,
+}) => {
+  const currentTime = usePlaybackTime();
+  if (mode === 'floating') {
+    return (
+      <FloatingLyricsOverlay
+        visible
+        trackTitle={trackTitle}
+        parsedLyrics={parsedLyrics}
+        currentTime={currentTime}
+        duration={safeDuration}
+        isPlaying={isPlaying}
+        lyricOffsetSec={lyricOffsetSec}
+        showBilingualLyrics={showBilingualLyrics}
+        onSeek={onSeek}
+      />
+    );
+  }
+  return (
+    <BottomLyricMarquee
+      trackTitle={trackTitle}
+      parsedLyrics={parsedLyrics}
+      currentTime={currentTime}
+      duration={safeDuration}
+      isPlaying={isPlaying}
+      lyricOffsetSec={lyricOffsetSec}
+      showBilingualLyrics={showBilingualLyrics}
+      onSeek={onSeek}
+      onOpenFullLyrics={onOpenFullLyrics}
+    />
+  );
+};
+
+const MobileMiniProgressBar: React.FC<{safeDuration: number}> = ({safeDuration}) => {
+  const currentTime = usePlaybackTime();
+  const progressPercent = safeDuration > 0 ? Math.min(100, (currentTime / safeDuration) * 100) : 0;
+  return (
+    <div className="h-[2px] w-full bg-black/5 dark:bg-white/10">
+      <div className="h-full bg-accent" style={{width: `${progressPercent}%`}} />
+    </div>
+  );
+};
+
+const MobileMiniLyricSubtitle: React.FC<{
+  parsedLyrics: ParsedLyrics | null;
+  lyricOffsetSec: number;
+  fallbackArtist: string;
+}> = ({parsedLyrics, lyricOffsetSec, fallbackArtist}) => {
+  const currentTime = usePlaybackTime();
+  const livePrimaryLine = useMemo(() => {
+    if (!parsedLyrics || parsedLyrics.lines.length === 0) return '';
+    const idx = !parsedLyrics.isSynced
+      ? 0
+      : Math.max(0, findActiveLyricIndex(parsedLyrics.lines, currentTime + lyricOffsetSec + 0.25));
+    return parsedLyrics.lines[idx]?.texts[0] || '';
+  }, [parsedLyrics, currentTime, lyricOffsetSec]);
+
+  return (
+    <p
+      className={`text-xs truncate ${
+        livePrimaryLine ? 'text-accent' : 'text-neutral-500 dark:text-neutral-400'
+      }`}
+    >
+      {livePrimaryLine || fallbackArtist}
+    </p>
+  );
+};
+
 export const PlayerBar: React.FC<PlayerBarProps> = ({
   currentTrack,
   coverUrl,
@@ -156,7 +279,6 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   onAddTracksToPlaylist,
   onNotify,
 }) => {
-  const currentTime = usePlaybackTime();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState<MobileSheetTab>('cover');
   const [showBottomBarLyric, setShowBottomBarLyric] = useState(true);
@@ -165,28 +287,15 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   const [nativeLyricsLocked, setNativeLyricsLocked] = useState(false);
 
   const safeDuration = duration > 0 ? duration : currentTrack?.duration || 0;
-  const progressPercent = safeDuration > 0 ? Math.min(100, (currentTime / safeDuration) * 100) : 0;
   const lyricOffsetSec = currentTrack?.lyricOffsetSec ?? 0;
-
-  // Compute current active lyric index & primary line for mobile mini bar
-  const activeLyricIndex = useMemo(() => {
-    if (!parsedLyrics || parsedLyrics.lines.length === 0) return -1;
-    if (!parsedLyrics.isSynced) return 0;
-    const idx = findActiveLyricIndex(parsedLyrics.lines, currentTime + lyricOffsetSec + 0.25);
-    return idx < 0 ? 0 : idx;
-  }, [parsedLyrics, currentTime, lyricOffsetSec]);
-
-  const livePrimaryLine = useMemo(() => {
-    if (!parsedLyrics || parsedLyrics.lines.length === 0 || activeLyricIndex < 0) return '';
-    return parsedLyrics.lines[activeLyricIndex]?.texts[0] || '';
-  }, [parsedLyrics, activeLyricIndex]);
 
   // Optional Cross-App Always-on-Top PiP Lyrics (web fallback when not in Tauri)
   const {isPipLyricsOpen, togglePipLyrics, closePipLyrics} = useDesktopLyrics({
     trackTitle: currentTrack?.title || '',
     lines: parsedLyrics?.lines ?? [],
     isSynced: Boolean(parsedLyrics?.isSynced),
-    currentTime: Math.max(0, currentTime + lyricOffsetSec),
+    lyricOffsetSec,
+    showBilingualLyrics,
     duration: safeDuration,
     isPlaying,
     onNotify,
@@ -293,28 +402,13 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     <>
       {/* DESKTOP BOTTOM PLAYER AREA (>= lg) */}
       <footer className="hidden lg:flex flex-col border-t border-black/[0.08] dark:border-white/[0.08] bg-chrome/95 backdrop-blur-md shrink-0 z-30">
-        {/* Docked Transparent Borderless 3-Row Upward-Scrolling Lyrics */}
-        {showDesktopDockedLyrics && (
-          <FloatingLyricsOverlay
-            visible
+        {/* Docked Transparent Borderless 3-Row Upward-Scrolling Lyrics or Uniform-Speed Bottom Strip */}
+        {(showDesktopDockedLyrics || showBottomMarquee) && (
+          <DesktopLyricsStrip
+            mode={showDesktopDockedLyrics ? 'floating' : 'marquee'}
             trackTitle={currentTrack!.title}
             parsedLyrics={parsedLyrics}
-            currentTime={currentTime}
-            duration={safeDuration}
-            isPlaying={isPlaying}
-            lyricOffsetSec={lyricOffsetSec}
-            showBilingualLyrics={showBilingualLyrics}
-            onSeek={onSeek}
-          />
-        )}
-
-        {/* Uniform-Speed Right-to-Left Sliding Bottom Lyric Strip */}
-        {showBottomMarquee && (
-          <BottomLyricMarquee
-            trackTitle={currentTrack!.title}
-            parsedLyrics={parsedLyrics}
-            currentTime={currentTime}
-            duration={safeDuration}
+            safeDuration={safeDuration}
             isPlaying={isPlaying}
             lyricOffsetSec={lyricOffsetSec}
             showBilingualLyrics={showBilingualLyrics}
@@ -439,33 +533,11 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               />
             </div>
 
-            <div className="w-full flex items-center gap-2.5">
-              <span className="text-[11px] font-mono-num text-neutral-500 dark:text-neutral-400 w-10 text-right shrink-0">
-                {formatDuration(currentTime)}
-              </span>
-              <div className="relative flex-1 h-4 flex items-center">
-                <div className="w-full h-1 rounded-full bg-black/10 dark:bg-white/12 overflow-hidden">
-                  <div
-                    className="h-full bg-accent"
-                    style={{width: `${progressPercent}%`}}
-                  />
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={safeDuration || 1}
-                  step={0.1}
-                  value={Math.min(currentTime, safeDuration || 1)}
-                  disabled={!currentTrack}
-                  onChange={(e) => onSeek(parseFloat(e.target.value))}
-                  aria-label="播放进度"
-                  className="audio-slider absolute inset-0 w-full h-full opacity-100"
-                />
-              </div>
-              <span className="text-[11px] font-mono-num text-neutral-500 dark:text-neutral-400 w-10 shrink-0">
-                {formatDuration(safeDuration)}
-              </span>
-            </div>
+            <DesktopProgressScrubber
+              safeDuration={safeDuration}
+              disabled={!currentTrack}
+              onSeek={onSeek}
+            />
           </div>
 
           {/* Right: Sound Effects, Spectrum toggle, Lyrics controls, Queue, Volume */}
@@ -637,12 +709,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
       {/* MOBILE COMPACT MINI PLAYER BAR (< lg) WITH LIVE LYRIC LINE */}
       {currentTrack && (
         <div className="lg:hidden fixed left-3 right-3 bottom-[calc(58px+env(safe-area-inset-bottom,0px))] z-30 rounded-xl bg-chrome/95 backdrop-blur-md border border-black/10 dark:border-white/12 shadow-xl overflow-hidden">
-          <div className="h-[2px] w-full bg-black/5 dark:bg-white/10">
-            <div
-              className="h-full bg-accent"
-              style={{width: `${progressPercent}%`}}
-            />
-          </div>
+          <MobileMiniProgressBar safeDuration={safeDuration} />
           <div className="flex items-center gap-2.5 px-2.5 py-1.5">
             <button
               type="button"
@@ -660,15 +727,11 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 <p className="text-sm font-medium text-[#111318] dark:text-white truncate">
                   {currentTrack.title}
                 </p>
-                <p
-                  className={`text-xs truncate ${
-                    livePrimaryLine
-                      ? 'text-accent'
-                      : 'text-neutral-500 dark:text-neutral-400'
-                  }`}
-                >
-                  {livePrimaryLine || currentTrack.artist}
-                </p>
+                <MobileMiniLyricSubtitle
+                  parsedLyrics={parsedLyrics}
+                  lyricOffsetSec={lyricOffsetSec}
+                  fallbackArtist={currentTrack.artist}
+                />
               </div>
             </button>
 
@@ -705,9 +768,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
             coverUrl={coverUrl}
             ambientRgb={ambientRgb}
             isPlaying={isPlaying}
-            currentTime={currentTime}
             safeDuration={safeDuration}
-            progressPercent={progressPercent}
             playMode={playMode}
             soundEffect={soundEffect}
             onChangeSoundEffect={onChangeSoundEffect}

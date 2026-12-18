@@ -58,12 +58,19 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
   });
   const [checkedFolders, setCheckedFolders] = useState<Set<string>>(new Set());
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
+  const [confirmBatchDelete, setConfirmBatchDelete] = useState(false);
 
   React.useEffect(() => {
     if (!confirmPath) return;
     const t = window.setTimeout(() => setConfirmPath(null), 4000);
     return () => window.clearTimeout(t);
   }, [confirmPath]);
+
+  React.useEffect(() => {
+    if (!confirmBatchDelete) return;
+    const t = window.setTimeout(() => setConfirmBatchDelete(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmBatchDelete]);
 
   const existingPaths = useMemo(() => new Set(collectFolderPaths(root)), [root]);
 
@@ -118,8 +125,17 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
     setCheckedFolders(new Set());
   };
 
+  React.useEffect(() => {
+    setConfirmBatchDelete(false);
+  }, [minimalSelected.length]);
+
   const handleBatchDelete = () => {
     if (minimalSelected.length === 0) return;
+    if (!confirmBatchDelete) {
+      setConfirmBatchDelete(true);
+      return;
+    }
+    setConfirmBatchDelete(false);
     onDeleteFolders(minimalSelected);
     setCheckedFolders(new Set());
   };
@@ -298,11 +314,19 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
             <button
               type="button"
               onClick={handleBatchDelete}
-              title="从曲库批量移除已选目录（不删除本地原文件）"
-              className="h-7 px-1.5 rounded-md bg-red-600/90 text-white font-medium inline-flex items-center justify-center gap-1 hover:bg-red-600 transition-colors whitespace-nowrap"
+              title={
+                confirmBatchDelete
+                  ? '再次点击确认从曲库移除所选目录（不删除本地原文件）'
+                  : '从曲库批量移除已选目录（不删除本地原文件）'
+              }
+              className={`h-7 px-1.5 rounded-md text-white font-medium inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
+                confirmBatchDelete
+                  ? 'bg-red-700 ring-1 ring-red-400/70'
+                  : 'bg-red-600/90 hover:bg-red-600'
+              }`}
             >
               <Trash2 className="w-3 h-3 shrink-0" />
-              <span>删除</span>
+              <span>{confirmBatchDelete ? '确认删除' : '删除'}</span>
             </button>
           </div>
         </div>

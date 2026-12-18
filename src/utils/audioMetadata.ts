@@ -251,50 +251,61 @@ function parseFlac(buffer: ArrayBuffer): ExtractedAudioTags {
       }
     } else if (blockType === 4) {
       // VORBIS_COMMENT (little-endian lengths)
+      const blockEnd = pos + blockLen;
       let p = pos;
-      if (p + 4 <= pos + blockLen) {
+      if (p + 4 <= blockEnd) {
         const vendorLen = view.getUint32(p, true);
-        p += 4 + vendorLen;
-        if (p + 4 <= pos + blockLen) {
-          const commentCount = view.getUint32(p, true);
-          p += 4;
-          const utf8 = new TextDecoder('utf-8');
-          for (let i = 0; i < commentCount && p + 4 <= pos + blockLen; i++) {
-            const len = view.getUint32(p, true);
+        p += 4;
+        if (vendorLen <= blockEnd - p) {
+          p += vendorLen;
+          if (p + 4 <= blockEnd) {
+            const commentCount = view.getUint32(p, true);
             p += 4;
-            if (p + len > pos + blockLen) break;
-            const text = utf8.decode(bytes.subarray(p, p + len));
-            p += len;
-            const eq = text.indexOf('=');
-            if (eq > 0) {
-              const key = text.slice(0, eq).toUpperCase();
-              const val = text.slice(eq + 1).trim();
-              if (key === 'TITLE' && !result.title) result.title = val;
-              else if (key === 'ARTIST' && !result.artist) result.artist = val;
-              else if (key === 'ALBUM' && !result.album) result.album = val;
-              else if ((key === 'LYRICS' || key === 'UNSYNCEDLYRICS') && !result.lyrics) {
-                result.lyrics = val;
+            const utf8 = new TextDecoder('utf-8');
+            for (let i = 0; i < commentCount && p + 4 <= blockEnd; i++) {
+              const len = view.getUint32(p, true);
+              p += 4;
+              if (len > blockEnd - p) break;
+              const text = utf8.decode(bytes.subarray(p, p + len));
+              p += len;
+              const eq = text.indexOf('=');
+              if (eq > 0) {
+                const key = text.slice(0, eq).toUpperCase();
+                const val = text.slice(eq + 1).trim();
+                if (key === 'TITLE' && !result.title) result.title = val;
+                else if (key === 'ARTIST' && !result.artist) result.artist = val;
+                else if (key === 'ALBUM' && !result.album) result.album = val;
+                else if ((key === 'LYRICS' || key === 'UNSYNCEDLYRICS') && !result.lyrics) {
+                  result.lyrics = val;
+                }
               }
             }
           }
         }
       }
     } else if (blockType === 6 && !result.coverBlob) {
-      // PICTURE block
+      // PICTURE block (with strict bounds checks against blockEnd)
+      const blockEnd = pos + blockLen;
       let p = pos + 4; // skip picture type
-      if (p + 4 <= pos + blockLen) {
+      if (p + 4 <= blockEnd) {
         const mimeLen = view.getUint32(p);
         p += 4;
-        const mime = new TextDecoder('ascii').decode(bytes.subarray(p, p + mimeLen)) || 'image/jpeg';
-        p += mimeLen;
-        if (p + 4 <= pos + blockLen) {
-          const descLen = view.getUint32(p);
-          p += 4 + descLen + 16; // skip width/height/depth/colors
-          if (p + 4 <= pos + blockLen) {
-            const dataLen = view.getUint32(p);
+        if (mimeLen <= blockEnd - p) {
+          const mime =
+            new TextDecoder('ascii').decode(bytes.subarray(p, p + mimeLen)) || 'image/jpeg';
+          p += mimeLen;
+          if (p + 4 <= blockEnd) {
+            const descLen = view.getUint32(p);
             p += 4;
-            if (p + dataLen <= pos + blockLen) {
-              result.coverBlob = new Blob([bytes.slice(p, p + dataLen)], {type: mime});
+            if (descLen <= blockEnd - p && 16 <= blockEnd - p - descLen) {
+              p += descLen + 16; // skip description + width/height/depth/colors
+              if (p + 4 <= blockEnd) {
+                const dataLen = view.getUint32(p);
+                p += 4;
+                if (dataLen > 0 && dataLen <= blockEnd - p) {
+                  result.coverBlob = new Blob([bytes.slice(p, p + dataLen)], {type: mime});
+                }
+              }
             }
           }
         }

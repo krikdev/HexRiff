@@ -17,6 +17,7 @@ import {
 } from '../utils/colorThemes';
 import {buildFolderTreeFromTracks, scanDirectoryHandle} from '../utils/directoryScanner';
 import {
+  fisherYatesShuffle,
   queryDirectoryReadPermission,
   registerScannedHandlesIntoMaps,
   resolveAudioSourceFromMaps,
@@ -248,6 +249,7 @@ export function useMusicPlayer() {
     const dur =
       durationRef.current > 0 ? durationRef.current : currentTrackRef.current?.duration || 0;
     publishDesktopLyricsClock({
+      trackId: currentTrackRef.current?.id ?? '',
       currentTime: time,
       duration: dur,
       isPlaying: playing,
@@ -442,12 +444,13 @@ export function useMusicPlayer() {
     clearPlaybackError,
     stopCurrentPlayback,
     pruneQueueTrackIds: queue.pruneQueueTrackIds,
+    retainQueueTrackIds: queue.retainQueueTrackIds,
     remapQueueTrackIds: queue.remapQueueTrackIds,
     resetQueueState: queue.resetQueueState,
     showToast,
   });
 
-  const {setQueueTrackIds} = queue;
+  const {setQueueTrackIds, setShuffledIds} = queue;
 
   // Hydrate library, preferences, and saved directory handles from IndexedDB
   useEffect(() => {
@@ -508,8 +511,12 @@ export function useMusicPlayer() {
         }
 
         if (prefs.lastTrackId && savedLib.tracks.some((t) => t.id === prefs.lastTrackId)) {
+          const allTrackIds = savedLib.tracks.map((t) => t.id);
           setCurrentTrackId(prefs.lastTrackId);
-          setQueueTrackIds(savedLib.tracks.map((t) => t.id));
+          setQueueTrackIds(allTrackIds);
+          if (prefs.playMode === 'shuffle') {
+            setShuffledIds(fisherYatesShuffle(allTrackIds, prefs.lastTrackId));
+          }
           if (prefs.lastTrackPosition > 1) {
             pendingResumeRef.current = {
               trackId: prefs.lastTrackId,
@@ -557,7 +564,7 @@ export function useMusicPlayer() {
     return () => {
       cancelled = true;
     };
-  }, [setQueueTrackIds, syncAudioVolume]);
+  }, [setQueueTrackIds, setShuffledIds, syncAudioVolume]);
 
   // Snapshot latest preferences so audio timeupdate/pause can persist position without duplicate effects
   const latestPrefsRef = useRef({
@@ -846,7 +853,17 @@ export function useMusicPlayer() {
     };
   }, []);
 
-  // Bind audio element playback events (high-frequency timeupdate goes directly to playbackTimeStore)
+  // Stable action refs so <audio> and MediaSession listeners never tear down on queue/track edits
+  const playNextRef = useRef(playNext);
+  playNextRef.current = playNext;
+  const playPrevRef = useRef(playPrev);
+  playPrevRef.current = playPrev;
+  const togglePlayPauseRef = useRef(togglePlayPause);
+  togglePlayPauseRef.current = togglePlayPause;
+  const seekToRef = useRef(seekTo);
+  seekToRef.current = seekTo;
+
+  // Bind audio element playback events ONCE (high-frequency timeupdate goes directly to playbackTimeStore)
   useEffect(() => {
     const el = audioElRef.current;
     if (!el) return;
@@ -872,15 +889,16 @@ export function useMusicPlayer() {
       const d = Number.isFinite(el.duration) ? el.duration : 0;
       durationRef.current = d;
       setDuration(d);
-      if (d > 0 && currentTrackId) {
+      const activeId = currentTrackIdRef.current;
+      if (d > 0 && activeId) {
         setLibrary((prev) => {
           if (!prev) return prev;
-          const target = prev.tracks.find((t) => t.id === currentTrackId);
+          const target = prev.tracks.find((t) => t.id === activeId);
           if (!target || Math.abs(target.duration - d) < 0.5) return prev;
           pendingPersistRef.current = true;
           return {
             ...prev,
-            tracks: prev.tracks.map((t) => (t.id === currentTrackId ? {...t, duration: d} : t)),
+            tracks: prev.tracks.map((t) => (t.id === activeId ? {...t, duration: d} : t)),
           };
         });
       }
@@ -906,7 +924,7 @@ export function useMusicPlayer() {
       }
     };
 
-    const onEnded = () => playNext(true);
+    const onEnded = () => playNextRef.current(true);
 
     el.addEventListener('timeupdate', onTimeUpdate);
     el.addEventListener('loadedmetadata', onLoadedMeta);
@@ -921,9 +939,25 @@ export function useMusicPlayer() {
       el.removeEventListener('pause', onPause);
       el.removeEventListener('ended', onEnded);
     };
-  }, [currentTrackId, playNext, syncDesktopClock]);
+  }, [syncDesktopClock]);
 
-  // System Media Session API (macOS media keys & iPhone Lock Screen / Control Center)
+  // Register Media Session action handlers ONCE (delegating to live refs)
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.setActionHandler('play', () => void togglePlayPauseRef.current());
+      navigator.mediaSession.setActionHandler('pause', () => void togglePlayPauseRef.current());
+      navigator.mediaSession.setActionHandler('previoustrack', () => playPrevRef.current());
+      navigator.mediaSession.setActionHandler('nexttrack', () => playNextRef.current(false));
+      navigator.mediaSession.setActionHandler('seekto', (details) => {
+        if (typeof details.seekTime === 'number') seekToRef.current(details.seekTime);
+      });
+    } catch {
+      // Some browsers restrict partial handlers
+    }
+  }, []);
+
+  // Update Media Session metadata only when currentTrack or its cover changes
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !currentTrack) {
       return;
@@ -936,22 +970,16 @@ export function useMusicPlayer() {
         album: currentTrack.album,
         artwork: cover ? [{src: cover, sizes: '512x512', type: 'image/jpeg'}] : [],
       });
-      navigator.mediaSession.setActionHandler('play', () => void togglePlayPause());
-      navigator.mediaSession.setActionHandler('pause', () => void togglePlayPause());
-      navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
-      navigator.mediaSession.setActionHandler('nexttrack', () => playNext(false));
-      navigator.mediaSession.setActionHandler('seekto', (details) => {
-        if (typeof details.seekTime === 'number') seekTo(details.seekTime);
-      });
     } catch {
-      // Some browsers restrict partial handlers
+      // Some browsers restrict MediaMetadata construction
     }
-  }, [currentTrack, getTrackCoverUrl, togglePlayPause, playPrev, playNext, seekTo]);
+  }, [currentTrack, getTrackCoverUrl]);
 
   // Publish full lyrics metadata/lines to the separate native Tauri desktop-lyrics window ONLY when track/lyrics/display change
   useEffect(() => {
     if (!isTauriDesktop()) return;
     publishDesktopLyricsState({
+      trackId: currentTrack?.id ?? '',
       trackTitle: currentTrack?.title ?? '',
       artist: currentTrack?.artist ?? '',
       lines: parsedLyrics?.lines ?? [],

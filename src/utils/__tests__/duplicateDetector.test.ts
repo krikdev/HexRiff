@@ -172,4 +172,16 @@ describe('detectDirectoryDuplicates', () => {
     expect(report.matchedExistingPath).toBe('Live');
     expect(report.isFullyDuplicate).toBe(true);
   });
+
+  it('skips root name disambiguation for tauri-native multi-folder selections', async () => {
+    const library = makeLibrary([makeTrack('音乐库/Old/A.flac', 10_000)]);
+    const scan: ScanResult = {
+      ...makeScanResult('音乐库', [makeScanEntry('NewAlbum/B.flac', 20_000)]),
+      sourceKind: 'tauri-native',
+    };
+
+    const report = await detectDirectoryDuplicates(scan, library, {});
+    expect(report.kind).toBe('none');
+    expect(report.effectiveRootName).toBe('音乐库');
+  });
 });

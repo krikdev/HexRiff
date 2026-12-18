@@ -186,6 +186,36 @@ describe('extractAudioTags binary parsers', () => {
     expect(tags.lyrics).toBe('[00:02.00]FLAC Lyric');
   });
 
+  it('safely ignores malformed FLAC PICTURE block headers without losing prior tags', async () => {
+    const validFlac = buildFlacFile(44100, 44100 * 90, ['TITLE=完好标题', 'ARTIST=完好歌手']);
+    const validBytes = new Uint8Array(await validFlac.arrayBuffer());
+    // Clear the "isLast" bit on the VORBIS_COMMENT block header (at offset 4 + 4 + 34 = 42)
+    validBytes[42] = 0x04;
+
+    // Append a malformed PICTURE block (type 6, last = 0x86) whose mimeLen exceeds blockLen
+    const badPicturePayload = new Uint8Array(12);
+    const pv = new DataView(badPicturePayload.buffer);
+    pv.setUint32(0, 3); // picture type: Front Cover
+    pv.setUint32(4, 0x7fffffff); // bogus huge mimeLen
+    pv.setUint32(8, 0);
+
+    const out = new Uint8Array(validBytes.length + 4 + badPicturePayload.length);
+    out.set(validBytes, 0);
+    let pos = validBytes.length;
+    out[pos] = 0x86; // last block + PICTURE (6)
+    out[pos + 1] = 0;
+    out[pos + 2] = 0;
+    out[pos + 3] = badPicturePayload.length;
+    pos += 4;
+    out.set(badPicturePayload, pos);
+
+    const tags = await extractAudioTags(new File([out], 'malformed-cover.flac'), 'FLAC');
+    expect(tags.duration).toBeCloseTo(90, 2);
+    expect(tags.title).toBe('完好标题');
+    expect(tags.artist).toBe('完好歌手');
+    expect(tags.coverBlob).toBeUndefined();
+  });
+
   it('parses WAV duration when non-fmt chunks like JUNK precede fmt and data', async () => {
     const enc = new TextEncoder();
     const junkPayload = new Uint8Array(10); // 10 bytes JUNK
