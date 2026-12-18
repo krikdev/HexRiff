@@ -21,8 +21,12 @@ export interface UserPreferences {
   showBilingualLyrics: boolean;
 }
 
+let dbPromise: Promise<IDBDatabase> | null = null;
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -36,9 +40,28 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_PREFS);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
+    req.onblocked = () => {
+      dbPromise = null;
+      reject(new Error('IndexedDB open blocked'));
+    };
   });
+
+  return dbPromise;
 }
 
 async function idbGet<T>(storeName: string, key: string): Promise<T | null> {
@@ -50,6 +73,7 @@ async function idbGet<T>(storeName: string, key: string): Promise<T | null> {
       const req = store.get(key);
       req.onsuccess = () => resolve((req.result as T) ?? null);
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB read aborted'));
     });
   } catch {
     return null;
@@ -62,9 +86,10 @@ async function idbSet<T>(storeName: string, key: string, value: T): Promise<void
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
-      const req = store.put(value, key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      store.put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
     });
   } catch {
     // Graceful no-op in restricted private browsing modes
@@ -77,9 +102,10 @@ async function idbDelete(storeName: string, key: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
-      const req = store.delete(key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      store.delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB delete aborted'));
     });
   } catch {
     // ignore

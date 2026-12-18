@@ -122,12 +122,21 @@ export interface NativeLyricsSyncPayload {
   updatedAt: number;
 }
 
+export interface NativeLyricsClockPayload {
+  currentTime: number;
+  duration: number;
+  isPlaying: boolean;
+  updatedAt: number;
+}
+
 const LYRICS_SYNC_STORAGE_KEY = 'hexriff_native_lyrics_state';
+const LYRICS_CLOCK_STORAGE_KEY = 'hexriff_native_lyrics_clock';
 const LYRICS_CLOSED_STORAGE_KEY = 'hexriff_native_lyrics_closed_at';
 const LYRICS_LOCKED_STORAGE_KEY = 'hexriff_native_lyrics_locked';
 
 /**
- * Publishes live lyric playback state for the separate frameless Tauri desktop-lyrics window.
+ * Publishes track metadata & full lyric lines for the separate frameless Tauri desktop-lyrics window.
+ * Called only when track, lyrics, offset, or bilingual mode changes (not on 4Hz timeupdate ticks).
  */
 export function publishDesktopLyricsState(payload: NativeLyricsSyncPayload): void {
   try {
@@ -137,25 +146,59 @@ export function publishDesktopLyricsState(payload: NativeLyricsSyncPayload): voi
   }
 }
 
+/**
+ * Publishes lightweight (~70B) playback clock updates without re-serializing lyric lines.
+ */
+export function publishDesktopLyricsClock(clock: NativeLyricsClockPayload): void {
+  try {
+    window.localStorage.setItem(LYRICS_CLOCK_STORAGE_KEY, JSON.stringify(clock));
+  } catch {
+    // ignore quota errors
+  }
+}
+
 export function readDesktopLyricsState(): NativeLyricsSyncPayload | null {
   try {
     const raw = window.localStorage.getItem(LYRICS_SYNC_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as NativeLyricsSyncPayload;
+    const base = JSON.parse(raw) as NativeLyricsSyncPayload;
+    const rawClock = window.localStorage.getItem(LYRICS_CLOCK_STORAGE_KEY);
+    if (rawClock) {
+      const clock = JSON.parse(rawClock) as NativeLyricsClockPayload;
+      if (clock && typeof clock.updatedAt === 'number' && clock.updatedAt >= base.updatedAt) {
+        return {
+          ...base,
+          currentTime: clock.currentTime,
+          duration: clock.duration,
+          isPlaying: clock.isPlaying,
+          updatedAt: clock.updatedAt,
+        };
+      }
+    }
+    return base;
   } catch {
     return null;
   }
 }
 
 export function subscribeDesktopLyricsState(
-  onChange: (payload: NativeLyricsSyncPayload) => void
+  onChange: (payload: NativeLyricsSyncPayload) => void,
+  onClock?: (clock: NativeLyricsClockPayload) => void
 ): () => void {
   const handler = (e: StorageEvent) => {
-    if (e.key !== LYRICS_SYNC_STORAGE_KEY || !e.newValue) return;
-    try {
-      onChange(JSON.parse(e.newValue) as NativeLyricsSyncPayload);
-    } catch {
-      // ignore malformed payload
+    if (!e.newValue) return;
+    if (e.key === LYRICS_SYNC_STORAGE_KEY) {
+      try {
+        onChange(JSON.parse(e.newValue) as NativeLyricsSyncPayload);
+      } catch {
+        // ignore malformed payload
+      }
+    } else if (e.key === LYRICS_CLOCK_STORAGE_KEY && onClock) {
+      try {
+        onClock(JSON.parse(e.newValue) as NativeLyricsClockPayload);
+      } catch {
+        // ignore malformed clock payload
+      }
     }
   };
   window.addEventListener('storage', handler);

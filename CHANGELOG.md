@@ -11,6 +11,18 @@
 - **全界面沉浸式联动换肤**：基于 Tailwind v4 `@theme inline` 与 CSS `color-mix` 建立四层动态语义表面令牌（`--accent` / `--canvas` / `--chrome` / `--surface`），切换任意色系时，左右侧边栏、中间画布、底部播放控制栏、移动端顶/底栏、子目录卡片、所有弹窗与弹出菜单、品牌图标、实时音频频谱以及 macOS 原生独立桌面歌词窗均在深浅模式下协同呈现层次分明的统一色调；默认「经典炽橙」保持原有经典黑白配色不变。
 - **持久化与零闪烁恢复**：主题色与深浅模式自动持久化至 `localStorage` 与 IndexedDB 偏好设置，应用重开即时生效。
 
+### 工程可靠性、严格类型检查与自动化单元测试加固（P0）
+- **修复播放与后台标签解析并发竞态**：为 `loadAndPlayTrack` 引入请求序号守卫与旧监听器回收，彻底避免快速切歌时异步句柄读取导致的音轨错位或误报；为 `enrichTracksInBackground` 增加重置/删除取消校验、分批刷新封面版本号，并移除 `setLibrary` updater 内的持久化副作用。
+- **封面内存上限保护与异常兜底**：为内嵌封面 `ObjectURL` 引入有界 LRU 淘汰机制（上限 240 条，自动 `revokeObjectURL` 并保护当前播放曲目），同时新增顶层 `ErrorBoundary` 防止运行时白屏。
+- **XML / JSON 备份解析加固**：`escapeXml` 自动剔除 XML 1.0 非法控制字符避免脏标签破坏导出备份；JSON 导入新增曲目/歌单字段校验与清洗。
+- **TypeScript 严格模式与 Vitest 单测门禁**：开启 `tsconfig.json` `strict` 与 `noUnusedLocals`；引入 Vitest 与 `happy-dom`，补齐 `lrcParser`、`duplicateDetector`、`librarySerializer`、`directoryScanner`、`audioMetadata` 核心单元测试，并在 GitHub Pages CI 中接入 `npm run lint` 与 `npm test` 门禁。
+
+### 架构模块化拆分与高频渲染/存储性能优化（P1）
+- **核心 Hook 领域化拆分**：将原 2,600+ 行的 `useMusicPlayer.ts` 拆解为 `useLibraryImport`、`usePlaybackQueue`、`useLyricsEngine`、`usePlaylistActions`、`useToast` 及 `src/utils/libraryHelpers.ts`，主 Hook 精简为清晰的编排层，大幅提升可维护性与可测性。
+- **高频播放进度隔离（消除整棵 App 树 4Hz 重渲染）**：引入基于 `useSyncExternalStore` 的 `playbackTimeStore` / `usePlaybackTime`，仅 `PlayerBar` 与 `LyricsPanel` 订阅进度更新，`App`、目录树、曲目列表与队列面板在播放过程中不再随 `timeupdate` 重渲染。
+- **渲染、拖拽与跨窗 I/O 优化**：`AudioSpectrum` 改为通过 `ResizeObserver` + `MutationObserver` 缓存尺寸与主题色，消除 60fps 强制重排；三栏拖拽分隔线改用 ref 稳定监听并仅在松手或双击重置时写入 `localStorage`；Tauri 原生桌面歌词拆分曲目/歌词数据通道与轻量播放时钟通道（`hexriff_native_lyrics_clock`），避免每秒重复序列化整首歌词数组。
+- **存储连接复用与音频二进制解析补全**：`localStore.ts` 改为单例复用 IndexedDB 连接并在 `tx.oncomplete` 确认落盘；合并重复的偏好保存副作用；`audioMetadata.ts` 补全 WAV 前置非标准块（如 `JUNK`/`bext`）动态遍历以及 MP4/M4A 64 位扩展长度（`size=1`）与无界盒（`size=0`）解析，并同步补齐单元测试。
+
 ---
 
 ## [1.1.0] - 2026-12-17

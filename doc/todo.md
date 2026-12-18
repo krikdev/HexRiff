@@ -9,8 +9,9 @@
 - [x] **补全重置曲库时的句柄清理**：已于 `v0.9.0` 在 `clearSavedLibrary()` 中同步清理 `directoryHandlesMap`。
 - [x] **XML 导出持久化 `folderPaths`**：已于 `v1.0.0` 在 `src/utils/librarySerializer.ts` 补全 `<FolderPaths>` 与 `lyricOffset` 的完整读写。
 - [x] **清理 `package.json` 模板残留**：已于 `v0.8.2` 更新 `name` 为 `"hexriff"` 并移除未使用的模板依赖（含冲突的 `esbuild@^0.25.0`）。
-- [ ] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）**：当前单文件较长，耦合了音频播放引擎、队列洗牌、多目录扫描/重连、歌单管理、XML/JSON 同步与 Toast 通知。建议后续拆分为 `useAudioEngine`、`useLibraryStore`、`usePlaybackQueue`、`useLibrarySync` 等独立子 Hook 以提升可维护性。
-- [ ] **补齐自动化单元测试**：引入 Vitest，为纯逻辑核心模块（`lrcParser.ts`、`duplicateDetector.ts`、`librarySerializer.ts`、`directoryScanner.ts` 树构建与空目录保留、`audioMetadata.ts` 二进制解析）补充回归测试，防止后续迭代破坏路径去重与旧版索引兼容。
+- [x] **补齐自动化单元测试**：已引入 Vitest（`npm test`）并在 CI 接入类型检查与单测门禁，覆盖 `lrcParser.ts`、`duplicateDetector.ts`、`librarySerializer.ts`、`directoryScanner.ts` 与 `audioMetadata.ts`。
+- [x] **P0 可靠性与严格模式加固**：已开启 `tsconfig.json` `strict: true` / `noUnusedLocals`；修复 `loadAndPlayTrack` 与 `enrichTracksInBackground` 并发竞态；移出 `setLibrary` updater 内的持久化副作用；新增封面 LRU 上限（240 条）、XML 非法控制字符过滤、JSON 导入字段清洗与顶层 `ErrorBoundary`。
+- [x] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）与高频渲染隔离（P1）**：已拆分为 `useLibraryImport`、`usePlaybackQueue`、`useLyricsEngine`、`usePlaylistActions`、`useToast`、`usePlaybackTime` 与 `src/utils/libraryHelpers.ts`，并将 4Hz `currentTime` 更新隔离到 `useSyncExternalStore` 外部时钟存储；同步完成 IndexedDB 单例连接复用、WAV/MP4 边界解析修复、频谱 `ResizeObserver`/`MutationObserver` 缓存、三栏拖拽去抖及 Tauri 桌面歌词时钟轻量通道拆分。
 
 ---
 

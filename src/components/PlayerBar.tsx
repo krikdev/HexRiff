@@ -21,6 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import {useDesktopLyrics} from '../hooks/useDesktopLyrics';
+import {usePlaybackTime} from '../hooks/usePlaybackTime';
 import {
   CustomEqSettings,
   ParsedLyrics,
@@ -55,7 +56,6 @@ interface PlayerBarProps {
   coverUrl: string | null;
   ambientRgb: string | null;
   isPlaying: boolean;
-  currentTime: number;
   duration: number;
   playMode: PlayMode;
   soundEffect: SoundEffectId;
@@ -114,7 +114,6 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   coverUrl,
   ambientRgb,
   isPlaying,
-  currentTime,
   duration,
   playMode,
   soundEffect,
@@ -155,6 +154,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   onAddTracksToPlaylist,
   onNotify,
 }) => {
+  const currentTime = usePlaybackTime();
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState<'cover' | 'lyrics' | 'queue'>('cover');
   const [showBottomBarLyric, setShowBottomBarLyric] = useState(true);

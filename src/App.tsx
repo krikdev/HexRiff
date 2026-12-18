@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Folder,
   FolderPlus,
@@ -114,7 +114,7 @@ function HexRiffMainApp() {
         if (mod) {
           p.playPrev();
         } else {
-          p.seekTo(Math.max(0, p.currentTime - 5));
+          p.seekTo(Math.max(0, p.getCurrentTime() - 5));
         }
         return;
       }
@@ -125,8 +125,9 @@ function HexRiffMainApp() {
         if (mod) {
           p.playNext(false);
         } else {
+          const cur = p.getCurrentTime();
           const maxDur = p.duration > 0 ? p.duration : p.currentTrack.duration || 0;
-          p.seekTo(maxDur > 0 ? Math.min(maxDur, p.currentTime + 5) : p.currentTime + 5);
+          p.seekTo(maxDur > 0 ? Math.min(maxDur, cur + 5) : cur + 5);
         }
         return;
       }
@@ -186,6 +187,25 @@ function HexRiffMainApp() {
   const [resizingPane, setResizingPane] = useState<'left' | 'right' | 'sidebar-v' | null>(null);
   const dragStartRef = useRef<{startX: number; startWidth: number}>({startX: 0, startWidth: 0});
   const leftSplitContainerRef = useRef<HTMLDivElement | null>(null);
+  const leftSidebarWidthRef = useRef(leftSidebarWidth);
+  leftSidebarWidthRef.current = leftSidebarWidth;
+  const rightSidebarWidthRef = useRef(rightSidebarWidth);
+  rightSidebarWidthRef.current = rightSidebarWidth;
+  const folderPaneRatioRef = useRef(folderPaneRatio);
+  folderPaneRatioRef.current = folderPaneRatio;
+
+  const persistPaneLayout = useCallback(() => {
+    try {
+      window.localStorage.setItem('folio_left_width', String(Math.round(leftSidebarWidthRef.current)));
+      window.localStorage.setItem('folio_right_width', String(Math.round(rightSidebarWidthRef.current)));
+      window.localStorage.setItem(
+        'folio_folder_pane_ratio',
+        String(Number(folderPaneRatioRef.current.toFixed(1)))
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     if (!resizingPane) return;
@@ -202,32 +222,36 @@ function HexRiffMainApp() {
         if (rect.height <= 0) return;
         const minPx = 88;
         const clampedY = Math.max(minPx, Math.min(rect.height - minPx, e.clientY - rect.top));
-        const pct = (clampedY / rect.height) * 100;
-        setFolderPaneRatio(Math.max(18, Math.min(82, pct)));
+        const pct = Math.max(18, Math.min(82, (clampedY / rect.height) * 100));
+        folderPaneRatioRef.current = pct;
+        setFolderPaneRatio(pct);
         return;
       }
 
       const minCenter = 320;
       const totalWidth = window.innerWidth;
       if (resizingPane === 'left') {
-        const rightOccupied = desktopSideTab ? rightSidebarWidth : 0;
+        const rightOccupied = desktopSideTab ? rightSidebarWidthRef.current : 0;
         const maxLeft = Math.min(480, Math.max(200, totalWidth - rightOccupied - minCenter));
         const next = Math.max(
           190,
           Math.min(maxLeft, dragStartRef.current.startWidth + (e.clientX - dragStartRef.current.startX))
         );
+        leftSidebarWidthRef.current = next;
         setLeftSidebarWidth(next);
       } else {
-        const maxRight = Math.min(580, Math.max(240, totalWidth - leftSidebarWidth - minCenter));
+        const maxRight = Math.min(580, Math.max(240, totalWidth - leftSidebarWidthRef.current - minCenter));
         const next = Math.max(
           240,
           Math.min(maxRight, dragStartRef.current.startWidth - (e.clientX - dragStartRef.current.startX))
         );
+        rightSidebarWidthRef.current = next;
         setRightSidebarWidth(next);
       }
     };
 
     const handleUp = () => {
+      persistPaneLayout();
       setResizingPane(null);
     };
 
@@ -241,17 +265,7 @@ function HexRiffMainApp() {
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [resizingPane, desktopSideTab, leftSidebarWidth, rightSidebarWidth]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('folio_left_width', String(Math.round(leftSidebarWidth)));
-      window.localStorage.setItem('folio_right_width', String(Math.round(rightSidebarWidth)));
-      window.localStorage.setItem('folio_folder_pane_ratio', String(Number(folderPaneRatio.toFixed(1))));
-    } catch {
-      // ignore storage errors
-    }
-  }, [leftSidebarWidth, rightSidebarWidth, folderPaneRatio]);
+  }, [resizingPane, desktopSideTab, persistPaneLayout]);
 
   // Hidden file inputs for macOS Safari, iframe preview & iPhone Safari compatibility
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -551,7 +565,11 @@ function HexRiffMainApp() {
                 e.preventDefault();
                 setResizingPane('sidebar-v');
               }}
-              onDoubleClick={() => setFolderPaneRatio(DEFAULT_FOLDER_PANE_RATIO)}
+              onDoubleClick={() => {
+                folderPaneRatioRef.current = DEFAULT_FOLDER_PANE_RATIO;
+                setFolderPaneRatio(DEFAULT_FOLDER_PANE_RATIO);
+                persistPaneLayout();
+              }}
               className="h-3 px-3 cursor-row-resize flex items-center justify-center group select-none touch-none shrink-0"
             >
               <div className="relative w-full flex items-center justify-center">
@@ -666,7 +684,11 @@ function HexRiffMainApp() {
             dragStartRef.current = {startX: e.clientX, startWidth: leftSidebarWidth};
             setResizingPane('left');
           }}
-          onDoubleClick={() => setLeftSidebarWidth(DEFAULT_LEFT_WIDTH)}
+          onDoubleClick={() => {
+            leftSidebarWidthRef.current = DEFAULT_LEFT_WIDTH;
+            setLeftSidebarWidth(DEFAULT_LEFT_WIDTH);
+            persistPaneLayout();
+          }}
           className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none shrink-0"
         >
           <span
@@ -935,7 +957,11 @@ function HexRiffMainApp() {
                 dragStartRef.current = {startX: e.clientX, startWidth: rightSidebarWidth};
                 setResizingPane('right');
               }}
-              onDoubleClick={() => setRightSidebarWidth(DEFAULT_RIGHT_WIDTH)}
+              onDoubleClick={() => {
+                rightSidebarWidthRef.current = DEFAULT_RIGHT_WIDTH;
+                setRightSidebarWidth(DEFAULT_RIGHT_WIDTH);
+                persistPaneLayout();
+              }}
               className="hidden lg:flex w-1.5 -mx-[2px] cursor-col-resize relative z-20 items-stretch justify-center group select-none shrink-0"
             >
               <span
@@ -981,7 +1007,6 @@ function HexRiffMainApp() {
                   <LyricsPanel
                     track={player.currentTrack}
                     parsedLyrics={player.parsedLyrics}
-                    currentTime={player.currentTime}
                     lyricOffsetSec={player.currentTrack?.lyricOffsetSec ?? 0}
                     showBilingualLyrics={player.showBilingualLyrics}
                     ambientRgb={ambientRgb}
@@ -1019,7 +1044,6 @@ function HexRiffMainApp() {
         coverUrl={currentCoverUrl}
         ambientRgb={ambientRgb}
         isPlaying={player.isPlaying}
-        currentTime={player.currentTime}
         duration={player.duration}
         playMode={player.playMode}
         soundEffect={player.soundEffect}
