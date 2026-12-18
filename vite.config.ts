@@ -133,6 +133,21 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+              return 'react-vendor';
+            }
+            if (id.includes('lucide-react') || id.includes('@tanstack/react-virtual')) {
+              return 'ui-vendor';
+            }
+          },
+        },
+      },
+    },
     server: {
       host: process.env.TAURI_DEV_HOST || '0.0.0.0',
       port: 3100,

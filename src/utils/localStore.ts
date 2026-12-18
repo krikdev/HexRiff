@@ -21,8 +21,12 @@ export interface UserPreferences {
   showBilingualLyrics: boolean;
 }
 
+let dbPromise: Promise<IDBDatabase> | null = null;
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -36,9 +40,28 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_PREFS);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
+    req.onblocked = () => {
+      dbPromise = null;
+      reject(new Error('IndexedDB open blocked'));
+    };
   });
+
+  return dbPromise;
 }
 
 async function idbGet<T>(storeName: string, key: string): Promise<T | null> {
@@ -50,6 +73,7 @@ async function idbGet<T>(storeName: string, key: string): Promise<T | null> {
       const req = store.get(key);
       req.onsuccess = () => resolve((req.result as T) ?? null);
       req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB read aborted'));
     });
   } catch {
     return null;
@@ -62,9 +86,10 @@ async function idbSet<T>(storeName: string, key: string, value: T): Promise<void
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
-      const req = store.put(value, key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      store.put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
     });
   } catch {
     // Graceful no-op in restricted private browsing modes
@@ -77,9 +102,10 @@ async function idbDelete(storeName: string, key: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
-      const req = store.delete(key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      store.delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB delete aborted'));
     });
   } catch {
     // ignore
@@ -147,13 +173,14 @@ const VALID_SOUND_EFFECTS = new Set<SoundEffectId>([
   'custom',
 ]);
 
-export async function loadPreferences(): Promise<UserPreferences> {
-  const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
+export function sanitizePreferences(saved: Partial<UserPreferences> | null): UserPreferences {
   const effect =
     saved?.soundEffect && VALID_SOUND_EFFECTS.has(saved.soundEffect) ? saved.soundEffect : 'flat';
   const rawGains = saved?.customEq?.gains;
   const validGains: [number, number, number, number, number, number] =
-    Array.isArray(rawGains) && rawGains.length === 6 && rawGains.every((n) => typeof n === 'number')
+    Array.isArray(rawGains) &&
+    rawGains.length === 6 &&
+    rawGains.every((n) => typeof n === 'number' && Number.isFinite(n))
       ? [
           Math.max(-12, Math.min(12, rawGains[0])),
           Math.max(-12, Math.min(12, rawGains[1])),
@@ -164,7 +191,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
         ]
       : [...DEFAULT_CUSTOM_EQ.gains];
   const reverbWet =
-    typeof saved?.customEq?.reverbWet === 'number'
+    typeof saved?.customEq?.reverbWet === 'number' && Number.isFinite(saved.customEq.reverbWet)
       ? Math.max(0, Math.min(0.55, saved.customEq.reverbWet))
       : DEFAULT_CUSTOM_EQ.reverbWet;
 
@@ -175,7 +202,10 @@ export async function loadPreferences(): Promise<UserPreferences> {
       saved?.playMode === 'shuffle' || saved?.playMode === 'repeat-one'
         ? saved.playMode
         : 'repeat-all',
-    volume: typeof saved?.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.85,
+    volume:
+      typeof saved?.volume === 'number' && Number.isFinite(saved.volume)
+        ? Math.min(1, Math.max(0, saved.volume))
+        : 0.85,
     lastTrackId: typeof saved?.lastTrackId === 'string' ? saved.lastTrackId : null,
     lastTrackPosition:
       typeof saved?.lastTrackPosition === 'number' && Number.isFinite(saved.lastTrackPosition)
@@ -187,6 +217,11 @@ export async function loadPreferences(): Promise<UserPreferences> {
     showBilingualLyrics:
       typeof saved?.showBilingualLyrics === 'boolean' ? saved.showBilingualLyrics : true,
   };
+}
+
+export async function loadPreferences(): Promise<UserPreferences> {
+  const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
+  return sanitizePreferences(saved);
 }
 
 export async function savePreferences(prefs: UserPreferences): Promise<void> {

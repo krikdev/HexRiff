@@ -46,10 +46,26 @@ export const TauriDesktopLyricsView: React.FC = () => {
     };
     window.addEventListener('storage', onStorageTheme);
 
-    const unsubscribeState = subscribeDesktopLyricsState((next) => {
-      setState(next);
-      setNowMs(Date.now());
-    });
+    const unsubscribeState = subscribeDesktopLyricsState(
+      (next) => {
+        setState(next);
+        setNowMs(Date.now());
+      },
+      (clock) => {
+        setState((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentTime: clock.currentTime,
+                duration: clock.duration,
+                isPlaying: clock.isPlaying,
+                updatedAt: clock.updatedAt,
+              }
+            : prev
+        );
+        setNowMs(Date.now());
+      }
+    );
     const unsubscribeLocked = subscribeNativeLyricsLocked((nextLocked) => {
       setLocked(nextLocked);
     });

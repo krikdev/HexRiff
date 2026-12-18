@@ -318,21 +318,46 @@ function parseMp4Atoms(
   const utf8 = new TextDecoder('utf-8');
 
   while (pos + 8 <= end) {
-    const size = view.getUint32(pos);
-    if (size < 8 || pos + size > end) break;
+    const rawSize = view.getUint32(pos);
     const name = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
 
+    let boxSize: number;
+    let headerSize = 8;
+    if (rawSize === 0) {
+      boxSize = end - pos;
+    } else if (rawSize === 1) {
+      if (pos + 16 > end) break;
+      const hi = view.getUint32(pos + 8);
+      const lo = view.getUint32(pos + 12);
+      boxSize = hi * 0x100000000 + lo;
+      headerSize = 16;
+    } else {
+      boxSize = rawSize;
+    }
+
+    if (boxSize < headerSize || pos + boxSize > end) break;
+    const bodyStart = pos + headerSize;
+    const boxEnd = pos + boxSize;
+
     if (name === 'moov' || name === 'udta' || name === 'ilst') {
-      parseMp4Atoms(bytes, view, pos + 8, pos + size, result);
+      parseMp4Atoms(bytes, view, bodyStart, boxEnd, result);
     } else if (name === 'meta') {
       // meta box has 4-byte version/flags header before child atoms
-      parseMp4Atoms(bytes, view, pos + 12, pos + size, result);
-    } else if (name === '\u00a9nam' || name === '\u00a9ART' || name === '\u00a9alb' || name === '\u00a9lyr' || name === 'covr') {
+      if (bodyStart + 4 <= boxEnd) {
+        parseMp4Atoms(bytes, view, bodyStart + 4, boxEnd, result);
+      }
+    } else if (
+      name === '\u00a9nam' ||
+      name === '\u00a9ART' ||
+      name === '\u00a9alb' ||
+      name === '\u00a9lyr' ||
+      name === 'covr'
+    ) {
       // Find nested 'data' atom
-      let inner = pos + 8;
-      while (inner + 16 <= pos + size) {
+      let inner = bodyStart;
+      while (inner + 16 <= boxEnd) {
         const innerSize = view.getUint32(inner);
-        if (innerSize < 16 || inner + innerSize > pos + size) break;
+        if (innerSize < 16 || inner + innerSize > boxEnd) break;
         const innerName = String.fromCharCode(
           bytes[inner + 4],
           bytes[inner + 5],
@@ -358,7 +383,7 @@ function parseMp4Atoms(
       }
     }
 
-    pos += size;
+    pos = boxEnd;
   }
 }
 
@@ -373,23 +398,35 @@ function parseM4a(buffer: ArrayBuffer): ExtractedAudioTags {
 
 function parseWavDuration(buffer: ArrayBuffer): number | undefined {
   const bytes = new Uint8Array(buffer);
-  if (bytes.length < 44) return undefined;
+  if (bytes.length < 12) return undefined;
   const riff = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
   const wave = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
   if (riff !== 'RIFF' || wave !== 'WAVE') return undefined;
 
   const view = new DataView(buffer);
-  const byteRate = view.getUint32(28, true);
-  if (byteRate <= 0) return undefined;
-  // Find data chunk or approximate
+  let byteRate = 0;
+  let dataSize: number | null = null;
   let pos = 12;
+
   while (pos + 8 <= bytes.length) {
     const chunkId = String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
     const chunkSize = view.getUint32(pos + 4, true);
-    if (chunkId === 'data') {
-      return chunkSize / byteRate;
+    const chunkDataStart = pos + 8;
+
+    if (chunkId === 'fmt ' && chunkSize >= 16 && chunkDataStart + 12 <= bytes.length) {
+      byteRate = view.getUint32(chunkDataStart + 8, true);
+    } else if (chunkId === 'data') {
+      dataSize = chunkSize;
+      if (byteRate > 0) return dataSize / byteRate;
     }
-    pos += 8 + chunkSize + (chunkSize % 2);
+
+    const paddedSize = chunkSize + (chunkSize % 2);
+    if (chunkDataStart + paddedSize <= pos) break;
+    pos = chunkDataStart + paddedSize;
+  }
+
+  if (byteRate > 0 && dataSize !== null) {
+    return dataSize / byteRate;
   }
   return undefined;
 }

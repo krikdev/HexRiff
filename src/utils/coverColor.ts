@@ -9,10 +9,26 @@ const MAX_CACHE = 120;
 export async function extractCoverGlowRgb(coverUrl: string | null): Promise<string | null> {
   if (!coverUrl) return null;
   const cached = colorCache.get(coverUrl);
-  if (cached) return cached;
+  if (cached) {
+    // Refresh LRU order on cache hit
+    colorCache.delete(coverUrl);
+    colorCache.set(coverUrl, cached);
+    return cached;
+  }
 
   return new Promise((resolve) => {
     const img = new Image();
+    let settled = false;
+    const finish = (rgb: string | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      img.onload = null;
+      img.onerror = null;
+      resolve(rgb);
+    };
+    const timeoutId = window.setTimeout(() => finish(null), 5000);
+
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
     img.onload = () => {
@@ -23,7 +39,7 @@ export async function extractCoverGlowRgb(coverUrl: string | null): Promise<stri
         canvas.height = size;
         const ctx = canvas.getContext('2d', {willReadFrequently: true});
         if (!ctx) {
-          resolve(null);
+          finish(null);
           return;
         }
         ctx.drawImage(img, 0, 0, size, size);
@@ -56,7 +72,7 @@ export async function extractCoverGlowRgb(coverUrl: string | null): Promise<stri
         }
 
         if (weightSum <= 0) {
-          resolve(null);
+          finish(null);
           return;
         }
 
@@ -79,12 +95,12 @@ export async function extractCoverGlowRgb(coverUrl: string | null): Promise<stri
           if (firstKey) colorCache.delete(firstKey);
         }
         colorCache.set(coverUrl, rgb);
-        resolve(rgb);
+        finish(rgb);
       } catch {
-        resolve(null);
+        finish(null);
       }
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => finish(null);
     img.src = coverUrl;
   });
 }

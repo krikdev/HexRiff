@@ -1,7 +1,31 @@
 import {AudioFormat, LibraryIndex, Playlist, TrackMeta} from '../types/music';
 
+const VALID_AUDIO_FORMATS = new Set<AudioFormat>([
+  'MP3',
+  'FLAC',
+  'WAV',
+  'M4A',
+  'AAC',
+  'OGG',
+  'OPUS',
+  'ALAC',
+  'AUDIO',
+]);
+
+function normalizeAudioFormat(value: unknown): AudioFormat {
+  if (typeof value === 'string') {
+    const upper = value.toUpperCase() as AudioFormat;
+    if (VALID_AUDIO_FORMATS.has(upper)) return upper;
+  }
+  return 'AUDIO';
+}
+
+// Strip XML 1.0 forbidden control characters (e.g. NUL bytes from legacy ID3 tags) before escaping
+const XML_INVALID_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 function escapeXml(value: string): string {
   return value
+    .replace(XML_INVALID_CHARS_REGEX, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -142,9 +166,11 @@ export function parseLibraryXml(xmlText: string): LibraryIndex {
     const relativePath = getChildText(node, 'RelativePath');
     if (!relativePath) continue;
     const id = node.getAttribute('id') || relativePath;
-    const format = (node.getAttribute('format') || 'AUDIO') as AudioFormat;
-    const size = parseInt(node.getAttribute('size') || '0', 10) || 0;
-    const duration = parseFloat(node.getAttribute('duration') || '0') || 0;
+    const format = normalizeAudioFormat(node.getAttribute('format'));
+    const rawSize = parseInt(node.getAttribute('size') || '0', 10);
+    const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 0;
+    const rawDur = parseFloat(node.getAttribute('duration') || '0');
+    const duration = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0;
     const rawOffset = parseFloat(node.getAttribute('lyricOffset') || '0');
     const lyricOffsetSec = Number.isFinite(rawOffset) && rawOffset !== 0 ? rawOffset : undefined;
     const lyricPath = getChildText(node, 'LyricPath') || undefined;
@@ -209,26 +235,143 @@ export function parseLibraryXml(xmlText: string): LibraryIndex {
   };
 }
 
+function sanitizeJsonTrack(raw: unknown): TrackMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const relativePath = typeof obj.relativePath === 'string' ? obj.relativePath.trim() : '';
+  if (!relativePath) return null;
+
+  const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : relativePath;
+  const lastSlash = relativePath.lastIndexOf('/');
+  const derivedFolder = lastSlash > 0 ? relativePath.slice(0, lastSlash) : '';
+  const derivedFileName = lastSlash >= 0 ? relativePath.slice(lastSlash + 1) : relativePath;
+
+  const size = typeof obj.size === 'number' && Number.isFinite(obj.size) && obj.size > 0 ? obj.size : 0;
+  const duration =
+    typeof obj.duration === 'number' && Number.isFinite(obj.duration) && obj.duration > 0
+      ? obj.duration
+      : 0;
+  const lyricOffsetSec =
+    typeof obj.lyricOffsetSec === 'number' &&
+    Number.isFinite(obj.lyricOffsetSec) &&
+    obj.lyricOffsetSec !== 0
+      ? obj.lyricOffsetSec
+      : undefined;
+  const lastModified =
+    typeof obj.lastModified === 'number' && Number.isFinite(obj.lastModified) && obj.lastModified > 0
+      ? obj.lastModified
+      : undefined;
+
+  return {
+    id,
+    relativePath,
+    folderPath: typeof obj.folderPath === 'string' ? obj.folderPath : derivedFolder,
+    fileName:
+      typeof obj.fileName === 'string' && obj.fileName.trim() ? obj.fileName : derivedFileName,
+    title: typeof obj.title === 'string' && obj.title.trim() ? obj.title : derivedFileName,
+    artist: typeof obj.artist === 'string' && obj.artist.trim() ? obj.artist : '未知艺术家',
+    album: typeof obj.album === 'string' && obj.album.trim() ? obj.album : '本地曲库',
+    format: normalizeAudioFormat(obj.format),
+    size,
+    duration,
+    lyricPath: typeof obj.lyricPath === 'string' && obj.lyricPath ? obj.lyricPath : undefined,
+    nativePath: typeof obj.nativePath === 'string' && obj.nativePath ? obj.nativePath : undefined,
+    nativeLyricPath:
+      typeof obj.nativeLyricPath === 'string' && obj.nativeLyricPath
+        ? obj.nativeLyricPath
+        : undefined,
+    inlineLyrics:
+      typeof obj.inlineLyrics === 'string' && obj.inlineLyrics ? obj.inlineLyrics : undefined,
+    lyricOffsetSec,
+    staticCoverUrl:
+      typeof obj.staticCoverUrl === 'string' && obj.staticCoverUrl ? obj.staticCoverUrl : undefined,
+    lastModified,
+  };
+}
+
+function sanitizeJsonPlaylist(raw: unknown, index: number, now: string): Playlist | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const name = typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : '';
+  if (!name) return null;
+
+  const trackIds = Array.isArray(obj.trackIds)
+    ? obj.trackIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+    : [];
+
+  return {
+    id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : `pl_${Date.now()}_${index}`,
+    name,
+    description:
+      typeof obj.description === 'string' && obj.description.trim()
+        ? obj.description.trim()
+        : undefined,
+    createdAt: typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : now,
+    updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : now,
+    trackIds,
+  };
+}
+
 export function parseLibraryContent(content: string): LibraryIndex {
   const trimmed = content.trim();
+  if (!trimmed) {
+    throw new Error('索引文件内容为空，无法导入。');
+  }
   if (trimmed.startsWith('<')) {
     return parseLibraryXml(trimmed);
   }
-  const parsed = JSON.parse(trimmed) as Partial<LibraryIndex>;
-  if (!parsed || !Array.isArray(parsed.tracks)) {
+  let parsed: Record<string, unknown>;
+  try {
+    const json: unknown = JSON.parse(trimmed);
+    if (!json || typeof json !== 'object' || Array.isArray(json)) {
+      throw new Error('JSON 索引文件结构无效，无法导入。');
+    }
+    parsed = json as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('JSON 索引文件')) throw err;
+    throw new Error('JSON 索引文件格式无效，无法解析。');
+  }
+
+  if (!Array.isArray(parsed.tracks)) {
     throw new Error('JSON 索引文件缺少 tracks 字段，无法导入。');
   }
+
   const now = new Date().toISOString();
+  const tracks: TrackMeta[] = [];
+  for (const item of parsed.tracks) {
+    const clean = sanitizeJsonTrack(item);
+    if (clean) tracks.push(clean);
+  }
+
+  const playlists: Playlist[] = [];
+  if (Array.isArray(parsed.playlists)) {
+    parsed.playlists.forEach((item, i) => {
+      const clean = sanitizeJsonPlaylist(item, i, now);
+      if (clean) playlists.push(clean);
+    });
+  }
+
+  const excludedPaths = Array.isArray(parsed.excludedPaths)
+    ? parsed.excludedPaths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+    : [];
+
+  const folderPaths = Array.isArray(parsed.folderPaths)
+    ? parsed.folderPaths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+    : undefined;
+
   return {
     schemaVersion: 1,
     appName: 'HexRiff',
-    rootName: parsed.rootName || '本地曲库',
-    importedAt: parsed.importedAt || now,
-    updatedAt: parsed.updatedAt || now,
-    excludedPaths: Array.isArray(parsed.excludedPaths) ? parsed.excludedPaths : [],
-    folderPaths: Array.isArray(parsed.folderPaths) ? parsed.folderPaths : undefined,
-    tracks: parsed.tracks,
-    playlists: Array.isArray(parsed.playlists) ? parsed.playlists : [],
+    rootName:
+      typeof parsed.rootName === 'string' && parsed.rootName.trim()
+        ? parsed.rootName.trim()
+        : '本地曲库',
+    importedAt: typeof parsed.importedAt === 'string' && parsed.importedAt ? parsed.importedAt : now,
+    updatedAt: typeof parsed.updatedAt === 'string' && parsed.updatedAt ? parsed.updatedAt : now,
+    excludedPaths,
+    folderPaths: folderPaths && folderPaths.length > 0 ? folderPaths : undefined,
+    tracks,
+    playlists,
   };
 }
 

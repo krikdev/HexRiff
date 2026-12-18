@@ -33,27 +33,55 @@ export const AudioSpectrum: React.FC<AudioSpectrumProps> = ({
     const smoothed = new Float32Array(barCount);
     let rafId = 0;
 
+    let cssWidth = Math.max(1, Math.floor(canvas.clientWidth));
+    let cssHeight = Math.max(1, Math.floor(canvas.clientHeight));
+
+    const resolveAccentColor = () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const computedAccent = getComputedStyle(document.documentElement)
+        .getPropertyValue('--accent')
+        .trim();
+      return computedAccent || (isDark ? '#E85D3F' : '#D94A2B');
+    };
+    let accentColor = resolveAccentColor();
+
+    const syncCanvasMetrics = (w: number, h: number) => {
+      cssWidth = Math.max(1, Math.floor(w));
+      cssHeight = Math.max(1, Math.floor(h));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = cssWidth * dpr;
+      const targetH = cssHeight * dpr;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    };
+    syncCanvasMetrics(cssWidth, cssHeight);
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      syncCanvasMetrics(entry.contentRect.width, entry.contentRect.height);
+    });
+    ro.observe(canvas);
+
+    const mo = new MutationObserver(() => {
+      accentColor = resolveAccentColor();
+    });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-color-theme'],
+    });
+
     const renderFrame = (timeMs: number) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = canvas.getBoundingClientRect();
-      const width = Math.max(1, Math.floor(rect.width));
-      const height = Math.max(1, Math.floor(rect.height));
-
-      if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
-        canvas.width = width * dpr;
-        canvas.height = height * dpr;
-      }
+      const width = cssWidth;
+      const height = cssHeight;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
       const hasLiveFft = isPlaying && getFrequencyData(bins);
-      const isDark = document.documentElement.classList.contains('dark');
-      const computedAccent = getComputedStyle(document.documentElement)
-        .getPropertyValue('--accent')
-        .trim();
-      const accentColor = computedAccent || (isDark ? '#E85D3F' : '#D94A2B');
-
       const gap = variant === 'sheet' ? 3 : 2;
       const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);
 
@@ -99,7 +127,11 @@ export const AudioSpectrum: React.FC<AudioSpectrumProps> = ({
     };
 
     rafId = window.requestAnimationFrame(renderFrame);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [isPlaying, enabled, getFrequencyData, variant]);
 
   if (!enabled) return null;

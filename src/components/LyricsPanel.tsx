@@ -1,12 +1,13 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {FileText, Languages, Minus, Plus, RotateCcw, Upload} from 'lucide-react';
+import {usePlaybackTime} from '../hooks/usePlaybackTime';
 import {ParsedLyrics, TrackMeta} from '../types/music';
 import {findActiveLyricIndex} from '../utils/lrcParser';
 
 interface LyricsPanelProps {
   track: TrackMeta | null;
   parsedLyrics: ParsedLyrics | null;
-  currentTime: number;
+  currentTime?: number;
   lyricOffsetSec?: number;
   showBilingualLyrics?: boolean;
   ambientRgb?: string | null;
@@ -30,13 +31,15 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   onToggleBilingualLyrics,
   compact = false,
 }) => {
+  const storeTime = usePlaybackTime();
+  const activeTime = currentTime ?? storeTime;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const userScrollingUntilRef = useRef<number>(0);
   const [manualScrollActive, setManualScrollActive] = useState(false);
 
-  const effectiveTime = Math.max(0, currentTime + lyricOffsetSec);
+  const effectiveTime = Math.max(0, activeTime + lyricOffsetSec);
 
   const hasBilingualLines = useMemo(() => {
     if (!parsedLyrics) return false;
