@@ -1004,6 +1004,12 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                           </p>
                           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400 truncate">
                             <span className="truncate">{track.artist}</span>
+                            {searchQuery.trim() && track.album && track.album !== '未知专辑' && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="truncate">{track.album}</span>
+                              </>
+                            )}
                             <span aria-hidden="true">·</span>
                             <span className="font-mono-num shrink-0">{track.format}</span>
                             {(track.lyricPath || track.inlineLyrics) && (

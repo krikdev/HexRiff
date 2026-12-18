@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {FolderNode, TrackMeta} from '../types/music';
 import {formatDuration} from '../utils/audioMetadata';
+import {searchGlobalLibrary, tokenizeSearchQuery} from '../utils/trackFilterSort';
 import {CoverArt} from './CoverArt';
 
 interface GlobalSearchModalProps {
@@ -32,6 +33,31 @@ function collectAllFolders(node: FolderNode | null): FolderNode[] {
   };
   walk(node);
   return res;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function HighlightText({text, terms}: {text: string; terms: string[]}) {
+  if (!text || terms.length === 0) return <>{text}</>;
+  const unique = Array.from(new Set(terms)).sort((a, b) => b.length - a.length);
+  const re = new RegExp(`(${unique.map(escapeRegExp).join('|')})`, 'gi');
+  const parts = text.split(re);
+  if (parts.length <= 1) return <>{text}</>;
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <mark key={i} className="bg-transparent text-accent font-semibold">
+            {part}
+          </mark>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        )
+      )}
+    </>
+  );
 }
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
@@ -59,42 +85,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   const allFolders = useMemo(() => collectAllFolders(folderTree), [folderTree]);
 
-  const {matchedFolders, matchedTracks, totalTrackMatches} = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      return {
-        matchedFolders: allFolders.slice(0, 5),
-        matchedTracks: tracks.slice(0, 12),
-        totalTrackMatches: tracks.length,
-      };
-    }
+  const searchTerms = useMemo(() => tokenizeSearchQuery(query).terms, [query]);
 
-    const terms = q.split(/\s+/).filter(Boolean);
-    const matchesAll = (haystack: string) => terms.every((term) => haystack.includes(term));
-
-    const folders = allFolders
-      .filter((f) => matchesAll(`${f.name} ${f.path}`.toLowerCase()))
-      .slice(0, 8);
-
-    const foundTracks: TrackMeta[] = [];
-    let total = 0;
-    for (let i = 0; i < tracks.length; i++) {
-      const t = tracks[i];
-      const hay = `${t.title} ${t.artist} ${t.album} ${t.fileName} ${t.folderPath}`.toLowerCase();
-      if (matchesAll(hay)) {
-        total++;
-        if (foundTracks.length < 60) {
-          foundTracks.push(t);
-        }
-      }
-    }
-
-    return {
-      matchedFolders: folders,
-      matchedTracks: foundTracks,
-      totalTrackMatches: total,
-    };
-  }, [query, allFolders, tracks]);
+  const {matchedFolders, matchedTracks, totalTrackMatches} = useMemo(
+    () => searchGlobalLibrary(tracks, allFolders, query),
+    [query, allFolders, tracks]
+  );
 
   useEffect(() => {
     setActiveIdx(0);
@@ -190,7 +186,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       <Folder className="w-4 h-4 text-accent shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-[#111318] dark:text-white truncate">
-                          {f.name}
+                          <HighlightText text={f.name} terms={searchTerms} />
                         </p>
                         <p className="text-[11px] text-neutral-400 truncate">{f.path}</p>
                       </div>
@@ -249,10 +245,16 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                         />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-[#111318] dark:text-white truncate">
-                            {track.title}
+                            <HighlightText text={track.title} terms={searchTerms} />
                           </p>
                           <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
-                            {track.artist}
+                            <HighlightText text={track.artist} terms={searchTerms} />
+                            {track.album && track.album !== '未知专辑' && (
+                              <>
+                                <span className="mx-1.5" aria-hidden="true">·</span>
+                                <HighlightText text={track.album} terms={searchTerms} />
+                              </>
+                            )}
                             {track.folderPath && (
                               <>
                                 <span className="mx-1.5" aria-hidden="true">·</span>
