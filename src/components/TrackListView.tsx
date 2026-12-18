@@ -27,6 +27,7 @@ import {
 } from '../types/music';
 import {formatDuration, formatFileSize} from '../utils/audioMetadata';
 import {collectFolderTrackIds} from '../utils/directoryScanner';
+import {filterAndSortTracks, filterSubfolders} from '../utils/trackFilterSort';
 import {CoverArt} from './CoverArt';
 import {PlaylistCover} from './PlaylistCover';
 
@@ -178,9 +179,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
 
   const filteredSubfolders = useMemo(() => {
     if (viewKind !== 'folder' || !folderNode) return [];
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return folderNode.children;
-    return folderNode.children.filter((c) => c.name.toLowerCase().includes(q));
+    return filterSubfolders(folderNode.children, searchQuery);
   }, [viewKind, folderNode, searchQuery]);
 
   // Map each subfolder path to its representative cover URL for the Album Cover Wall grid
@@ -206,49 +205,13 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
   }, [filteredSubfolders, subfolderViewMode, trackMap, getTrackCoverUrl]);
 
   const filteredTracks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    let list: TrackMeta[];
-    if (!q) {
-      list = directTracks;
-    } else {
-      const pool =
-        viewKind === 'folder' && folderNode
-          ? recursiveFolderTrackIds
-              .map((id) => trackMap.get(id))
-              .filter((t): t is TrackMeta => Boolean(t))
-          : directTracks;
-
-      list = pool.filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.artist.toLowerCase().includes(q) ||
-          t.album.toLowerCase().includes(q) ||
-          t.fileName.toLowerCase().includes(q)
-      );
-    }
-
-    if (sortField === 'default') {
-      return sortDir === 'asc' ? list : [...list].reverse();
-    }
-
-    const dir = sortDir === 'asc' ? 1 : -1;
-    const sorted = [...list].sort((a, b) => {
-      switch (sortField) {
-        case 'title':
-          return a.title.localeCompare(b.title, 'zh-Hans-CN', {numeric: true}) * dir;
-        case 'artist':
-          return a.artist.localeCompare(b.artist, 'zh-Hans-CN', {numeric: true}) * dir;
-        case 'format':
-          return a.format.localeCompare(b.format) * dir;
-        case 'size':
-          return (a.size - b.size) * dir;
-        case 'duration':
-          return ((a.duration || 0) - (b.duration || 0)) * dir;
-        default:
-          return 0;
-      }
-    });
-    return sorted;
+    const recursivePool =
+      searchQuery.trim() && viewKind === 'folder' && folderNode
+        ? recursiveFolderTrackIds
+            .map((id) => trackMap.get(id))
+            .filter((t): t is TrackMeta => Boolean(t))
+        : null;
+    return filterAndSortTracks(directTracks, recursivePool, searchQuery, sortField, sortDir);
   }, [
     directTracks,
     searchQuery,

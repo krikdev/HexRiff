@@ -12,6 +12,7 @@
 - [x] **补齐自动化单元测试**：已引入 Vitest（`npm test`）并在 CI 接入类型检查与单测门禁，覆盖 `lrcParser.ts`、`duplicateDetector.ts`、`librarySerializer.ts`、`directoryScanner.ts` 与 `audioMetadata.ts`。
 - [x] **P0 可靠性与严格模式加固**：已开启 `tsconfig.json` `strict: true` / `noUnusedLocals`；修复 `loadAndPlayTrack` 与 `enrichTracksInBackground` 并发竞态；移出 `setLibrary` updater 内的持久化副作用；新增封面 LRU 上限（240 条）、XML 非法控制字符过滤、JSON 导入字段清洗与顶层 `ErrorBoundary`。
 - [x] **拆分过大的核心 Hook（`src/hooks/useMusicPlayer.ts`）与高频渲染隔离（P1）**：已拆分为 `useLibraryImport`、`usePlaybackQueue`、`useLyricsEngine`、`usePlaylistActions`、`useToast`、`usePlaybackTime` 与 `src/utils/libraryHelpers.ts`，并将 4Hz `currentTime` 更新隔离到 `useSyncExternalStore` 外部时钟存储；同步完成 IndexedDB 单例连接复用、WAV/MP4 边界解析修复、频谱 `ResizeObserver`/`MutationObserver` 缓存、三栏拖拽去抖及 Tauri 桌面歌词时钟轻量通道拆分。
+- [x] **按需代码拆分、组件解耦与单测扩容（P2）**：已完成弹窗/同步页/桌面歌词路由/移动端全屏播放页（`MobileNowPlayingSheet`）懒加载与 Vite vendor 分包；抽离 `trackFilterSort.ts` 纯函数；完善 `AudioEffectsEngine.dispose()` 节点释放、`coverColor.ts` 真 LRU + 超时回收与 `localStore.ts` `Number.isFinite` 校验；新增 `npm run check` 脚本并扩充至 10 套单元测试。
 
 ---
 

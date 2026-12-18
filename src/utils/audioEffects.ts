@@ -430,6 +430,12 @@ export class AudioEffectsEngine {
     this.ctx = null;
     this.source = null;
     this.filters = [];
+    this.dryGain = null;
+    this.wetGain = null;
+    this.reverbHighpass = null;
+    this.convolver = null;
+    this.masterGain = null;
+    this.compressor = null;
     this.userVolumeGain = null;
     this.analyser = null;
     this.irCache.clear();

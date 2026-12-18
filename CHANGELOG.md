@@ -23,6 +23,12 @@
 - **渲染、拖拽与跨窗 I/O 优化**：`AudioSpectrum` 改为通过 `ResizeObserver` + `MutationObserver` 缓存尺寸与主题色，消除 60fps 强制重排；三栏拖拽分隔线改用 ref 稳定监听并仅在松手或双击重置时写入 `localStorage`；Tauri 原生桌面歌词拆分曲目/歌词数据通道与轻量播放时钟通道（`hexriff_native_lyrics_clock`），避免每秒重复序列化整首歌词数组。
 - **存储连接复用与音频二进制解析补全**：`localStore.ts` 改为单例复用 IndexedDB 连接并在 `tx.oncomplete` 确认落盘；合并重复的偏好保存副作用；`audioMetadata.ts` 补全 WAV 前置非标准块（如 `JUNK`/`bext`）动态遍历以及 MP4/M4A 64 位扩展长度（`size=1`）与无界盒（`size=0`）解析，并同步补齐单元测试。
 
+### 按需代码拆分、组件解耦与工程质量完善（P2）
+- **按需懒加载与产物分包优化**：将 `GlobalSearchModal`、`ImportConfirmModal`、`PlaylistModal`、`SyncLibraryPanel`、`TauriDesktopLyricsView` 与移动端全屏播放页 `MobileNowPlayingSheet` 升级为 `React.lazy` 按需加载；在 `vite.config.ts` 配置 `react-vendor` / `ui-vendor` 独立依赖分包，缩小首屏主包体积并提升 PWA 缓存命中率。
+- **大组件进一步解耦**：从 `PlayerBar.tsx` 拆出独立 `MobileNowPlayingSheet.tsx`，并将 `TrackListView.tsx` 中的目录/曲目筛选与多维排序提炼为纯函数模块 `src/utils/trackFilterSort.ts`。
+- **资源清理与边界健壮性打磨**：完善 `AudioEffectsEngine.dispose()` 对全部 Web Audio 节点引用的释放；将 `coverColor.ts` 升级为命中刷新 LRU 并增加图片加载超时与监听器清理；为 `localStore.ts` 偏好读取补全 `Number.isFinite` 防护并导出 `sanitizePreferences`。
+- **一键质检脚本与全链路单测扩容**：新增 `npm run check` 一键串联严格类型检查、单测与生产构建；补充 `trackFilterSort`、`audioEffects`、`colorThemes`、`localStore` 四套单元测试，总测试覆盖扩充至 10 套测试文件。
+
 ---
 
 ## [1.1.0] - 2026-12-17

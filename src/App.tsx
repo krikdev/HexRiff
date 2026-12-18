@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Folder,
   FolderPlus,
@@ -14,18 +14,29 @@ import {
 import {BrandIcon} from './components/BrandIcon';
 import {ColorThemePicker} from './components/ColorThemePicker';
 import {FolderTreeNav} from './components/FolderTreeNav';
-import {GlobalSearchModal} from './components/GlobalSearchModal';
-import {ImportConfirmModal} from './components/ImportConfirmModal';
 import {LyricsPanel} from './components/LyricsPanel';
 import {PlayerBar} from './components/PlayerBar';
 import {PlaylistCover} from './components/PlaylistCover';
-import {PlaylistModal} from './components/PlaylistModal';
 import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallButton';
 import {QueuePanel} from './components/QueuePanel';
-import {SyncLibraryPanel} from './components/SyncLibraryPanel';
-import {TauriDesktopLyricsView} from './components/TauriDesktopLyricsView';
 import {TrackListView} from './components/TrackListView';
 import {useMusicPlayer} from './hooks/useMusicPlayer';
+
+const GlobalSearchModal = lazy(() =>
+  import('./components/GlobalSearchModal').then((m) => ({default: m.GlobalSearchModal}))
+);
+const ImportConfirmModal = lazy(() =>
+  import('./components/ImportConfirmModal').then((m) => ({default: m.ImportConfirmModal}))
+);
+const PlaylistModal = lazy(() =>
+  import('./components/PlaylistModal').then((m) => ({default: m.PlaylistModal}))
+);
+const SyncLibraryPanel = lazy(() =>
+  import('./components/SyncLibraryPanel').then((m) => ({default: m.SyncLibraryPanel}))
+);
+const TauriDesktopLyricsView = lazy(() =>
+  import('./components/TauriDesktopLyricsView').then((m) => ({default: m.TauriDesktopLyricsView}))
+);
 import {extractCoverGlowRgb} from './utils/coverColor';
 import {findFolderNode, supportsDirectoryPicker} from './utils/directoryScanner';
 import {isTauriDesktop, isTauriIOS} from './utils/tauriBridge';
@@ -46,7 +57,11 @@ function isEditableElement(target: EventTarget | null): boolean {
 export default function App() {
   // Tauri v2 secondary transparent frameless lyrics window route
   if (typeof window !== 'undefined' && window.location.hash === '#/desktop-lyrics') {
-    return <TauriDesktopLyricsView />;
+    return (
+      <Suspense fallback={null}>
+        <TauriDesktopLyricsView />
+      </Suspense>
+    );
   }
 
   return <HexRiffMainApp />;
@@ -767,33 +782,35 @@ function HexRiffMainApp() {
           <div className="flex-1 min-h-0 overflow-hidden">
             {activeView.type === 'sync' ? (
               <div className="h-full overflow-y-auto pb-32 lg:pb-8">
-                <SyncLibraryPanel
-                  library={player.library}
-                  playableCount={player.playableCount}
-                  hasSavedDirHandle={Boolean(player.savedDirHandle)}
-                  onExport={player.exportLibraryFile}
-                  onImportIndexFile={(f) => void player.importLibraryIndexFile(f)}
-                  onPickDirectory={() =>
-                    void player.startDirectoryPickerImport(() => folderInputRef.current?.click())
-                  }
-                  onPickFolderInput={() => folderInputRef.current?.click()}
-                  onPickFilesInput={() => filesInputRef.current?.click()}
-                  onScanIosDocuments={() => void player.startIosNativeLibraryScan(false)}
-                  onRelinkIosDocuments={() => void player.startIosNativeLibraryScan(true)}
-                  onRelinkDirectory={() =>
-                    void player.relinkWithDirectoryPicker(() =>
-                      relinkFolderInputRef.current?.click()
-                    )
-                  }
-                  onRelinkFilesInput={() => relinkFolderInputRef.current?.click()}
-                  onRestoreHandle={() => void player.restoreSavedDirectoryAccess()}
-                  onRefreshFolders={() => void player.refreshMountedFolders()}
-                  onLoadDemo={player.startDemoImport}
-                  onResetLibrary={() => {
-                    void player.resetLibrary();
-                    setActiveView({type: 'folder', path: ''});
-                  }}
-                />
+                <Suspense fallback={null}>
+                  <SyncLibraryPanel
+                    library={player.library}
+                    playableCount={player.playableCount}
+                    hasSavedDirHandle={Boolean(player.savedDirHandle)}
+                    onExport={player.exportLibraryFile}
+                    onImportIndexFile={(f) => void player.importLibraryIndexFile(f)}
+                    onPickDirectory={() =>
+                      void player.startDirectoryPickerImport(() => folderInputRef.current?.click())
+                    }
+                    onPickFolderInput={() => folderInputRef.current?.click()}
+                    onPickFilesInput={() => filesInputRef.current?.click()}
+                    onScanIosDocuments={() => void player.startIosNativeLibraryScan(false)}
+                    onRelinkIosDocuments={() => void player.startIosNativeLibraryScan(true)}
+                    onRelinkDirectory={() =>
+                      void player.relinkWithDirectoryPicker(() =>
+                        relinkFolderInputRef.current?.click()
+                      )
+                    }
+                    onRelinkFilesInput={() => relinkFolderInputRef.current?.click()}
+                    onRestoreHandle={() => void player.restoreSavedDirectoryAccess()}
+                    onRefreshFolders={() => void player.refreshMountedFolders()}
+                    onLoadDemo={player.startDemoImport}
+                    onResetLibrary={() => {
+                      void player.resetLibrary();
+                      setActiveView({type: 'folder', path: ''});
+                    }}
+                  />
+                </Suspense>
               </div>
             ) : !player.library ? (
               /* Clean Zero-State Local Directory Onboarding */
@@ -1137,48 +1154,56 @@ function HexRiffMainApp() {
       </nav>
 
       {/* GLOBAL LIBRARY SEARCH MODAL (Cmd/Ctrl + K) */}
-      <GlobalSearchModal
-        open={globalSearchOpen}
-        tracks={player.library?.tracks ?? []}
-        folderTree={player.folderTree}
-        getTrackCoverUrl={player.getTrackCoverUrl}
-        onClose={() => setGlobalSearchOpen(false)}
-        onPlayTrack={player.playSingleTrackAppend}
-        onPlayNext={player.playNextTracks}
-        onEnqueueTracks={player.enqueueTracks}
-        onNavigateFolder={(path) => setActiveView({type: 'folder', path})}
-      />
+      {globalSearchOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            open={globalSearchOpen}
+            tracks={player.library?.tracks ?? []}
+            folderTree={player.folderTree}
+            getTrackCoverUrl={player.getTrackCoverUrl}
+            onClose={() => setGlobalSearchOpen(false)}
+            onPlayTrack={player.playSingleTrackAppend}
+            onPlayNext={player.playNextTracks}
+            onEnqueueTracks={player.enqueueTracks}
+            onNavigateFolder={(path) => setActiveView({type: 'folder', path})}
+          />
+        </Suspense>
+      )}
 
       {/* DIRECTORY IMPORT TREE CONFIRMATION MODAL */}
       {player.pendingScan && (
-        <ImportConfirmModal
-          scanResult={player.pendingScan}
-          isAppending={Boolean(player.library && player.library.tracks.length > 0)}
-          duplicateReport={player.pendingDuplicateReport}
-          onRelinkDuplicatesOnly={player.relinkFromPendingScan}
-          onConfirm={(included, excluded) => {
-            player.confirmPendingImport(included, excluded);
-            if (!player.library) {
-              setActiveView({type: 'folder', path: ''});
-            }
-          }}
-          onCancel={player.cancelPendingImport}
-        />
+        <Suspense fallback={null}>
+          <ImportConfirmModal
+            scanResult={player.pendingScan}
+            isAppending={Boolean(player.library && player.library.tracks.length > 0)}
+            duplicateReport={player.pendingDuplicateReport}
+            onRelinkDuplicatesOnly={player.relinkFromPendingScan}
+            onConfirm={(included, excluded) => {
+              player.confirmPendingImport(included, excluded);
+              if (!player.library) {
+                setActiveView({type: 'folder', path: ''});
+              }
+            }}
+            onCancel={player.cancelPendingImport}
+          />
+        </Suspense>
       )}
 
       {/* PLAYLIST CREATE / ADD TRACKS MODAL */}
       {playlistModalState.open && (
-        <PlaylistModal
-          playlists={player.library?.playlists ?? []}
-          trackIdsToAdd={playlistModalState.trackIds}
-          mode={playlistModalState.mode}
-          onAddToPlaylist={player.addTracksToPlaylist}
-          onRemoveFromPlaylist={player.removeManyFromPlaylist}
-          onCreatePlaylist={(name, ids) => {
-            player.createPlaylist(name, ids);
-          }}
-          onClose={() => setPlaylistModalState((s) => ({...s, open: false}))}
-        />
+        <Suspense fallback={null}>
+          <PlaylistModal
+            playlists={player.library?.playlists ?? []}
+            trackIdsToAdd={playlistModalState.trackIds}
+            mode={playlistModalState.mode}
+            onAddToPlaylist={player.addTracksToPlaylist}
+            onRemoveFromPlaylist={player.removeManyFromPlaylist}
+            onCreatePlaylist={(name, ids) => {
+              player.createPlaylist(name, ids);
+            }}
+            onClose={() => setPlaylistModalState((s) => ({...s, open: false}))}
+          />
+        </Suspense>
       )}
 
       {/* NON-INTRUSIVE TOAST FEEDBACK */}

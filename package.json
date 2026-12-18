@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check": "npm run lint && npm test && npm run build",
     "tauri": "npx --yes @tauri-apps/cli@^2",
     "web:dev": "vite --port=3000 --host=0.0.0.0",
     "web:build": "vite build",

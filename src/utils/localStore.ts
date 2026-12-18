@@ -173,13 +173,14 @@ const VALID_SOUND_EFFECTS = new Set<SoundEffectId>([
   'custom',
 ]);
 
-export async function loadPreferences(): Promise<UserPreferences> {
-  const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
+export function sanitizePreferences(saved: Partial<UserPreferences> | null): UserPreferences {
   const effect =
     saved?.soundEffect && VALID_SOUND_EFFECTS.has(saved.soundEffect) ? saved.soundEffect : 'flat';
   const rawGains = saved?.customEq?.gains;
   const validGains: [number, number, number, number, number, number] =
-    Array.isArray(rawGains) && rawGains.length === 6 && rawGains.every((n) => typeof n === 'number')
+    Array.isArray(rawGains) &&
+    rawGains.length === 6 &&
+    rawGains.every((n) => typeof n === 'number' && Number.isFinite(n))
       ? [
           Math.max(-12, Math.min(12, rawGains[0])),
           Math.max(-12, Math.min(12, rawGains[1])),
@@ -190,7 +191,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
         ]
       : [...DEFAULT_CUSTOM_EQ.gains];
   const reverbWet =
-    typeof saved?.customEq?.reverbWet === 'number'
+    typeof saved?.customEq?.reverbWet === 'number' && Number.isFinite(saved.customEq.reverbWet)
       ? Math.max(0, Math.min(0.55, saved.customEq.reverbWet))
       : DEFAULT_CUSTOM_EQ.reverbWet;
 
@@ -201,7 +202,10 @@ export async function loadPreferences(): Promise<UserPreferences> {
       saved?.playMode === 'shuffle' || saved?.playMode === 'repeat-one'
         ? saved.playMode
         : 'repeat-all',
-    volume: typeof saved?.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.85,
+    volume:
+      typeof saved?.volume === 'number' && Number.isFinite(saved.volume)
+        ? Math.min(1, Math.max(0, saved.volume))
+        : 0.85,
     lastTrackId: typeof saved?.lastTrackId === 'string' ? saved.lastTrackId : null,
     lastTrackPosition:
       typeof saved?.lastTrackPosition === 'number' && Number.isFinite(saved.lastTrackPosition)
@@ -213,6 +217,11 @@ export async function loadPreferences(): Promise<UserPreferences> {
     showBilingualLyrics:
       typeof saved?.showBilingualLyrics === 'boolean' ? saved.showBilingualLyrics : true,
   };
+}
+
+export async function loadPreferences(): Promise<UserPreferences> {
+  const saved = await idbGet<Partial<UserPreferences>>(STORE_PREFS, 'user');
+  return sanitizePreferences(saved);
 }
 
 export async function savePreferences(prefs: UserPreferences): Promise<void> {
