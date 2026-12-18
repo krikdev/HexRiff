@@ -1,6 +1,6 @@
 [package]
 name = "hexriff"
-version = "1.0.0"
+version = "1.2.0"
 description = "HexRiff — 本地目录结构音乐播放器（macOS / iOS 原生版）"
 authors = ["HexRiff"]
 edition = "2021"
