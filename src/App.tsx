@@ -980,6 +980,9 @@ function HexRiffMainApp() {
                     isPlaying={player.isPlaying}
                     sourceLabel={player.queueSourceLabel}
                     onSelectTrack={(id) => void player.loadAndPlayTrack(id, true)}
+                    onAddToPlaylist={(trackIds) =>
+                      setPlaylistModalState({open: true, mode: 'add-tracks', trackIds})
+                    }
                     onReorderQueue={player.reorderQueue}
                     onRemoveTrack={player.removeFromQueue}
                     onRemoveManyTracks={player.removeManyFromQueue}
@@ -1037,6 +1040,9 @@ function HexRiffMainApp() {
         onClearQueue={player.clearQueue}
         onAddCurrentToPlaylist={(trackId) =>
           setPlaylistModalState({open: true, mode: 'add-tracks', trackIds: [trackId]})
+        }
+        onAddTracksToPlaylist={(trackIds) =>
+          setPlaylistModalState({open: true, mode: 'add-tracks', trackIds})
         }
         onNotify={player.showToast}
       />
@@ -1125,6 +1131,7 @@ function HexRiffMainApp() {
           trackIdsToAdd={playlistModalState.trackIds}
           mode={playlistModalState.mode}
           onAddToPlaylist={player.addTracksToPlaylist}
+          onRemoveFromPlaylist={player.removeManyFromPlaylist}
           onCreatePlaylist={(name, ids) => {
             player.createPlaylist(name, ids);
           }}

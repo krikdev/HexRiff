@@ -14,7 +14,6 @@ import {
   ListPlus,
   Pencil,
   Play,
-  Plus,
   Search,
   Trash2,
   X,
@@ -842,23 +841,11 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onOpenAddToPlaylist(Array.from(selectedIds));
-                      clearSelection();
-                    }}
-                    title="将已选歌曲加入歌单"
-                    className="h-7 px-2.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1 transition-opacity whitespace-nowrap"
-                  >
-                    <ListPlus className="w-3.5 h-3.5 shrink-0" />
-                    <span>入单</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
                       onPlayNextTracks(Array.from(selectedIds));
                       clearSelection();
                     }}
                     title="将已选歌曲插队到当前曲之后播放"
-                    className="hidden sm:inline-flex h-7 px-2.5 rounded-md bg-black/[0.06] dark:bg-white/[0.09] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] text-[#111318] dark:text-neutral-100 text-xs font-medium items-center gap-1 transition-colors whitespace-nowrap"
+                    className="h-7 px-2 sm:px-2.5 rounded-md bg-black/[0.06] dark:bg-white/[0.09] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] text-[#111318] dark:text-neutral-100 text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                   >
                     <CornerDownRight className="w-3.5 h-3.5 shrink-0" />
                     <span>下首</span>
@@ -870,10 +857,22 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       clearSelection();
                     }}
                     title="将已选歌曲追加到播放队列"
-                    className="h-7 px-2.5 rounded-md bg-black/[0.06] dark:bg-white/[0.09] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] text-[#111318] dark:text-neutral-100 text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                    className="h-7 px-2 sm:px-2.5 rounded-md bg-black/[0.06] dark:bg-white/[0.09] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] text-[#111318] dark:text-neutral-100 text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                   >
                     <ListEnd className="w-3.5 h-3.5 shrink-0" />
                     <span>入队</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenAddToPlaylist(Array.from(selectedIds));
+                      clearSelection();
+                    }}
+                    title="将已选歌曲加入歌单"
+                    className="h-7 px-2 sm:px-2.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1 transition-opacity whitespace-nowrap"
+                  >
+                    <ListPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>入单</span>
                   </button>
                   <button
                     type="button"
@@ -891,7 +890,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         ? '批量从当前歌单移除所选曲目'
                         : '从曲库批量移除所选曲目（本地原文件不受影响）'
                     }
-                    className="h-7 px-2.5 rounded-md bg-red-600/90 hover:bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                    className="h-7 px-2 sm:px-2.5 rounded-md bg-red-600/90 hover:bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                   >
                     <Trash2 className="w-3 h-3 shrink-0" />
                     <span>{viewKind === 'playlist' ? '移出' : '删除'}</span>
@@ -1101,25 +1100,25 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onOpenAddToPlaylist([track.id]);
+                            onEnqueueTracks([track.id]);
                           }}
-                          title="加入歌单"
-                          aria-label={`将 ${track.title} 加入歌单`}
-                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                          title="追加到播放队列末尾"
+                          aria-label={`将 ${track.title} 追加到播放队列`}
+                          className="hidden sm:flex w-8 h-8 sm:w-9 sm:h-9 rounded-lg items-center justify-center text-neutral-400 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                         >
-                          <Plus className="w-4 h-4" />
+                          <ListEnd className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onEnqueueTracks([track.id]);
+                            onOpenAddToPlaylist([track.id]);
                           }}
-                          title="追加到播放队列末尾"
-                          aria-label={`将 ${track.title} 追加到播放队列`}
-                          className="hidden xl:flex w-8 h-8 sm:w-9 sm:h-9 rounded-lg items-center justify-center text-neutral-400 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                          title="加入歌单"
+                          aria-label={`将 ${track.title} 加入歌单`}
+                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                         >
-                          <ListEnd className="w-4 h-4" />
+                          <ListPlus className="w-4 h-4" />
                         </button>
                         {viewKind === 'playlist' && playlist ? (
                           <button

@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useVirtualizer} from '@tanstack/react-virtual';
-import {Check, GripVertical, ListMusic, Play, Trash2, X} from 'lucide-react';
+import {Check, GripVertical, ListMusic, ListPlus, Play, Trash2, X} from 'lucide-react';
 import {TrackMeta} from '../types/music';
 import {formatDuration} from '../utils/audioMetadata';
 
@@ -11,6 +11,7 @@ interface QueuePanelProps {
   isPlaying: boolean;
   sourceLabel: string;
   onSelectTrack: (trackId: string) => void;
+  onAddToPlaylist: (trackIds: string[]) => void;
   onRemoveTrack: (trackId: string) => void;
   onRemoveManyTracks: (trackIds: string[]) => void;
   onReorderQueue: (fromIndex: number, toIndex: number) => void;
@@ -27,6 +28,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
   isPlaying,
   sourceLabel,
   onSelectTrack,
+  onAddToPlaylist,
   onRemoveTrack,
   onRemoveManyTracks,
   onReorderQueue,
@@ -278,19 +280,33 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
           </span>
         </button>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {selectedIds.size > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                onRemoveManyTracks(Array.from(selectedIds));
-                setSelectedIds(new Set());
-              }}
-              className="h-7 px-2.5 rounded-md bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 hover:bg-red-700 transition-colors whitespace-nowrap"
-            >
-              <Trash2 className="w-3 h-3" />
-              <span>删除 ({selectedIds.size})</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onAddToPlaylist(Array.from(selectedIds));
+                  setSelectedIds(new Set());
+                }}
+                title="将已选歌曲加入歌单"
+                className="h-7 px-2 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+              >
+                <ListPlus className="w-3.5 h-3.5 shrink-0" />
+                <span>入单</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemoveManyTracks(Array.from(selectedIds));
+                  setSelectedIds(new Set());
+                }}
+                className="h-7 px-2 rounded-md bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1 hover:bg-red-700 transition-colors whitespace-nowrap"
+              >
+                <Trash2 className="w-3 h-3 shrink-0" />
+                <span>删除 ({selectedIds.size})</span>
+              </button>
+            </>
           )}
 
           <button
@@ -299,7 +315,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
               setSelectedIds(new Set());
               onClearQueue();
             }}
-            className="h-7 px-2 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-red-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors whitespace-nowrap"
+            className="h-7 px-1.5 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-red-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors whitespace-nowrap"
           >
             清空队列
           </button>
@@ -432,6 +448,21 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   </p>
                 </div>
 
+                {/* Single add-to-playlist action */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddToPlaylist([track.id]);
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  title="加入歌单"
+                  aria-label={`将 ${track.title} 加入歌单`}
+                  className="w-7 h-7 flex items-center justify-center rounded-md text-neutral-400 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-all shrink-0"
+                >
+                  <ListPlus className="w-3.5 h-3.5" />
+                </button>
+
                 <span className="text-xs font-mono-num text-neutral-400 shrink-0">
                   {formatDuration(track.duration)}
                 </span>
@@ -444,6 +475,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                     onRemoveTrack(track.id);
                   }}
                   onDoubleClick={(e) => e.stopPropagation()}
+                  title="从队列移除"
                   aria-label={`从队列移除 ${track.title}`}
                   className="w-7 h-7 flex items-center justify-center rounded-md text-neutral-400 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 hover:text-red-500 transition-opacity shrink-0"
                 >

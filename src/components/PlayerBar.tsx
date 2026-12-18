@@ -93,6 +93,7 @@ interface PlayerBarProps {
   onRemoveManyQueueTracks: (trackIds: string[]) => void;
   onClearQueue: () => void;
   onAddCurrentToPlaylist: (trackId: string) => void;
+  onAddTracksToPlaylist: (trackIds: string[]) => void;
   onNotify: (msg: string, tone?: 'neutral' | 'success' | 'warning') => void;
 }
 
@@ -151,6 +152,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   onRemoveManyQueueTracks,
   onClearQueue,
   onAddCurrentToPlaylist,
+  onAddTracksToPlaylist,
   onNotify,
 }) => {
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -848,6 +850,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 isPlaying={isPlaying}
                 sourceLabel={queueSourceLabel}
                 onSelectTrack={onSelectQueueTrack}
+                onAddToPlaylist={onAddTracksToPlaylist}
                 onReorderQueue={onReorderQueue}
                 onRemoveTrack={onRemoveQueueTrack}
                 onRemoveManyTracks={onRemoveManyQueueTracks}
