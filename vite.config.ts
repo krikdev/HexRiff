@@ -143,7 +143,7 @@ export default defineConfig(() => {
         process.env.DISABLE_HMR === 'true'
           ? false
           : process.env.TAURI_DEV_HOST
-          ? {protocol: 'ws', host: process.env.TAURI_DEV_HOST, port: 3001}
+          ? {protocol: 'ws', host: process.env.TAURI_DEV_HOST, port: 1421}
           : true,
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},

@@ -122,6 +122,7 @@ npm run tauri:ios:build -- --export-method app-store-connect
 
 ## 六、常见问题排查
 
+- **端口占用排查**：Tauri 原生调试（macOS / iOS）已独立使用 `1420` 端口（不与 `3000` 端口冲突）。如 `1420` 端口被此前未退出的调试进程占用，可执行 `lsof -ti:1420 | xargs kill -9` 后重试。
 - **提示 `No development team found`**：请按上方方式 B 在 Xcode 中为 `HexRiff_iOS` Target 选择你的 Apple Team，或设置环境变量 `APPLE_DEVELOPMENT_TEAM`。
 - **提示 `xcode-select: error: tool 'xcodebuild' requires Xcode`**：说明当前指向的是 Command Line Tools 而非完整版 Xcode，请执行 `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`。
 - **iPhone 上打不开未受信任开发者 App**：首次使用个人免费 Apple ID 安装后，前往 iPhone「设置 → 通用 → VPN 与设备管理」信任你的开发者证书即可启动。

@@ -5,15 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev:tauri": "vite --port=1420 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "tauri:dev": "npx @tauri-apps/cli@^2 dev",
-    "tauri:build": "npx @tauri-apps/cli@^2 build",
+    "tauri": "npx --yes @tauri-apps/cli@^2",
+    "tauri:dev": "npx --yes @tauri-apps/cli@^2 dev",
+    "tauri:build": "npx --yes @tauri-apps/cli@^2 build",
     "tauri:ios:init": "node scripts/ios-setup.mjs",
-    "tauri:ios:dev": "npx @tauri-apps/cli@^2 ios dev",
-    "tauri:ios:build": "npx @tauri-apps/cli@^2 ios build"
+    "tauri:ios:dev": "npx --yes @tauri-apps/cli@^2 ios dev",
+    "tauri:ios:build": "npx --yes @tauri-apps/cli@^2 ios build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
