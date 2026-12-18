@@ -1,5 +1,6 @@
 import {CustomEqSettings, LibraryIndex, PlayMode, SoundEffectId} from '../types/music';
 import {DEFAULT_CUSTOM_EQ} from './audioEffects';
+import {ColorThemeId, isValidColorTheme, readStoredColorTheme} from './colorThemes';
 
 const DB_NAME = 'folio_local_music_db';
 const DB_VERSION = 1;
@@ -9,6 +10,7 @@ const STORE_PREFS = 'prefs';
 
 export interface UserPreferences {
   theme: 'dark' | 'light';
+  colorTheme: ColorThemeId;
   playMode: PlayMode;
   volume: number;
   lastTrackId: string | null;
@@ -168,6 +170,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
 
   return {
     theme: saved?.theme === 'light' ? 'light' : 'dark',
+    colorTheme: isValidColorTheme(saved?.colorTheme) ? saved.colorTheme : readStoredColorTheme(),
     playMode:
       saved?.playMode === 'shuffle' || saved?.playMode === 'repeat-one'
         ? saved.playMode

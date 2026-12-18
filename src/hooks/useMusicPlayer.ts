@@ -14,6 +14,11 @@ import {
 } from '../types/music';
 import {AudioEffectsEngine, DEFAULT_CUSTOM_EQ, getSoundEffectPreset} from '../utils/audioEffects';
 import {extractAudioTags, inferMetaFromPath} from '../utils/audioMetadata';
+import {
+  applyColorThemeToDocument,
+  ColorThemeId,
+  readStoredColorTheme,
+} from '../utils/colorThemes';
 import {createDemoBundle, DemoBundle} from '../utils/demoLibrary';
 import {
   convertNativeFileSrc,
@@ -94,6 +99,7 @@ export function useMusicPlayer() {
   const [library, setLibrary] = useState<LibraryIndex | null>(null);
   const [isHydrating, setIsHydrating] = useState(true);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [colorTheme, setColorTheme] = useState<ColorThemeId>(() => readStoredColorTheme());
 
   // Scanning & Import confirmation state
   const [isScanning, setIsScanning] = useState(false);
@@ -187,7 +193,7 @@ export function useMusicPlayer() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Theme sync with <html> class
+  // Theme & accent color sync with <html> element
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -196,6 +202,10 @@ export function useMusicPlayer() {
       root.classList.remove('dark');
     }
   }, [theme]);
+
+  useEffect(() => {
+    applyColorThemeToDocument(colorTheme);
+  }, [colorTheme]);
 
   // Hydrate library, preferences, and saved directory handles from IndexedDB
   useEffect(() => {
@@ -209,6 +219,7 @@ export function useMusicPlayer() {
       if (cancelled) return;
 
       setTheme(prefs.theme);
+      setColorTheme(prefs.colorTheme);
       setPlayMode(prefs.playMode);
       setVolume(prefs.volume);
       setIsMuted(prefs.volume === 0);
@@ -329,6 +340,7 @@ export function useMusicPlayer() {
     if (isHydrating) return;
     void savePreferences({
       theme,
+      colorTheme,
       playMode,
       volume,
       lastTrackId: currentTrackId,
@@ -340,6 +352,7 @@ export function useMusicPlayer() {
     });
   }, [
     theme,
+    colorTheme,
     playMode,
     volume,
     currentTrackId,
@@ -357,6 +370,7 @@ export function useMusicPlayer() {
     lastSavedPosRef.current = currentTime;
     void savePreferences({
       theme,
+      colorTheme,
       playMode,
       volume,
       lastTrackId: currentTrackId,
@@ -372,6 +386,7 @@ export function useMusicPlayer() {
     isHydrating,
     currentTrackId,
     theme,
+    colorTheme,
     playMode,
     volume,
     soundEffect,
@@ -2429,6 +2444,8 @@ export function useMusicPlayer() {
     isHydrating,
     theme,
     setTheme,
+    colorTheme,
+    setColorTheme,
     // Scanning & import
     isScanning,
     scanProgress,

@@ -1,25 +1,286 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-canvas: var(--canvas);
+  --color-chrome: var(--chrome);
+  --color-surface: var(--surface);
+}
+
 @layer base {
-  :root {
+  :root,
+  :root[data-color-theme='orange'] {
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     --accent: #D94A2B;
     --accent-hover: #C23F22;
+    --accent-rgb: 217, 74, 43;
     --canvas: #F7F7F8;
+    --chrome: #FFFFFF;
     --surface: #FFFFFF;
     --surface-hover: #F0F1F4;
     --border-hairline: rgba(17, 19, 24, 0.08);
   }
 
-  .dark {
+  .dark,
+  .dark[data-color-theme='orange'] {
     --accent: #E85D3F;
     --accent-hover: #F06E52;
+    --accent-rgb: 232, 93, 63;
     --canvas: #0B0C0F;
+    --chrome: #101218;
     --surface: #13151B;
     --surface-hover: #1B1E27;
     --border-hairline: rgba(255, 255, 255, 0.08);
+  }
+
+  /* 性感系：粉红色 */
+  :root[data-color-theme='pink'] {
+    --accent: #DF4F90;
+    --accent-hover: #CA3B7D;
+    --accent-rgb: 223, 79, 144;
+  }
+
+  .dark[data-color-theme='pink'] {
+    --accent: #EC5A9D;
+    --accent-hover: #F472B6;
+    --accent-rgb: 236, 90, 157;
+  }
+
+  /* 性感系：玫红色 */
+  :root[data-color-theme='rose'] {
+    --accent: #C81E68;
+    --accent-hover: #AE1558;
+    --accent-rgb: 200, 30, 104;
+  }
+
+  .dark[data-color-theme='rose'] {
+    --accent: #E11D74;
+    --accent-hover: #F43F8E;
+    --accent-rgb: 225, 29, 116;
+  }
+
+  /* 性感系：魅惑紫 */
+  :root[data-color-theme='violet'] {
+    --accent: #9333EA;
+    --accent-hover: #7E22CE;
+    --accent-rgb: 147, 51, 234;
+  }
+
+  .dark[data-color-theme='violet'] {
+    --accent: #A855F7;
+    --accent-hover: #C084FC;
+    --accent-rgb: 168, 85, 247;
+  }
+
+  /* 性感系：酒红色 */
+  :root[data-color-theme='burgundy'] {
+    --accent: #9F1239;
+    --accent-hover: #881337;
+    --accent-rgb: 159, 18, 57;
+  }
+
+  .dark[data-color-theme='burgundy'] {
+    --accent: #BE123C;
+    --accent-hover: #E11D48;
+    --accent-rgb: 190, 18, 60;
+  }
+
+  /* 可爱系：蜜桃珊瑚 */
+  :root[data-color-theme='peach'] {
+    --accent: #E65B73;
+    --accent-hover: #D44760;
+    --accent-rgb: 230, 91, 115;
+  }
+
+  .dark[data-color-theme='peach'] {
+    --accent: #F66D84;
+    --accent-hover: #FB8598;
+    --accent-rgb: 246, 109, 132;
+  }
+
+  /* 可爱系：香芋紫 */
+  :root[data-color-theme='lavender'] {
+    --accent: #7C5CFA;
+    --accent-hover: #6947EB;
+    --accent-rgb: 124, 92, 250;
+  }
+
+  .dark[data-color-theme='lavender'] {
+    --accent: #9478FF;
+    --accent-hover: #AC96FF;
+    --accent-rgb: 148, 120, 255;
+  }
+
+  /* 可爱系：奶油暖金 */
+  :root[data-color-theme='apricot'] {
+    --accent: #D97706;
+    --accent-hover: #B45309;
+    --accent-rgb: 217, 119, 6;
+  }
+
+  .dark[data-color-theme='apricot'] {
+    --accent: #EA9810;
+    --accent-hover: #F5B038;
+    --accent-rgb: 234, 152, 16;
+  }
+
+  /* 清新系：天蓝色 */
+  :root[data-color-theme='sky'] {
+    --accent: #0284C7;
+    --accent-hover: #0369A1;
+    --accent-rgb: 2, 132, 199;
+  }
+
+  .dark[data-color-theme='sky'] {
+    --accent: #22A7F0;
+    --accent-hover: #38BDF8;
+    --accent-rgb: 34, 167, 240;
+  }
+
+  /* 清新系：天青色 */
+  :root[data-color-theme='cyan'] {
+    --accent: #0D9488;
+    --accent-hover: #0F766E;
+    --accent-rgb: 13, 148, 136;
+  }
+
+  .dark[data-color-theme='cyan'] {
+    --accent: #16B8A8;
+    --accent-hover: #2DD4BF;
+    --accent-rgb: 22, 184, 168;
+  }
+
+  /* 清新系：浅绿色 */
+  :root[data-color-theme='mint'] {
+    --accent: #16A34A;
+    --accent-hover: #15803D;
+    --accent-rgb: 22, 163, 74;
+  }
+
+  .dark[data-color-theme='mint'] {
+    --accent: #22C55E;
+    --accent-hover: #4ADE80;
+    --accent-rgb: 34, 197, 94;
+  }
+
+  /* 清新系：冰川蓝 */
+  :root[data-color-theme='glacier'] {
+    --accent: #0891B2;
+    --accent-hover: #0E7490;
+    --accent-rgb: 8, 145, 178;
+  }
+
+  .dark[data-color-theme='glacier'] {
+    --accent: #06B6D4;
+    --accent-hover: #22D3EE;
+    --accent-rgb: 6, 182, 212;
+  }
+
+  /* 清新系：抹茶绿 */
+  :root[data-color-theme='matcha'] {
+    --accent: #5B8F0D;
+    --accent-hover: #4A7509;
+    --accent-rgb: 91, 143, 13;
+  }
+
+  .dark[data-color-theme='matcha'] {
+    --accent: #7AB61C;
+    --accent-hover: #94CC33;
+    --accent-rgb: 122, 182, 28;
+  }
+
+  /* 金属系：熔金色 */
+  :root[data-color-theme='gold'] {
+    --accent: #B87A14;
+    --accent-hover: #9A640D;
+    --accent-rgb: 184, 122, 20;
+  }
+
+  .dark[data-color-theme='gold'] {
+    --accent: #D99B26;
+    --accent-hover: #EBB344;
+    --accent-rgb: 217, 155, 38;
+  }
+
+  /* 金属系：冷钛银 */
+  :root[data-color-theme='titanium'] {
+    --accent: #475569;
+    --accent-hover: #334155;
+    --accent-rgb: 71, 85, 105;
+  }
+
+  .dark[data-color-theme='titanium'] {
+    --accent: #7B8BA3;
+    --accent-hover: #94A3B8;
+    --accent-rgb: 123, 139, 163;
+  }
+
+  /* 金属系：绯红焰 */
+  :root[data-color-theme='crimson'] {
+    --accent: #C81E1E;
+    --accent-hover: #A91616;
+    --accent-rgb: 200, 30, 30;
+  }
+
+  .dark[data-color-theme='crimson'] {
+    --accent: #DC2626;
+    --accent-hover: #EF4444;
+    --accent-rgb: 220, 38, 38;
+  }
+
+  /* 工业系：工业黄 */
+  :root[data-color-theme='hazard'] {
+    --accent: #B57B00;
+    --accent-hover: #966500;
+    --accent-rgb: 181, 123, 0;
+  }
+
+  .dark[data-color-theme='hazard'] {
+    --accent: #D69A06;
+    --accent-hover: #EAB308;
+    --accent-rgb: 214, 154, 6;
+  }
+
+  /* 工业系：荧光电青 */
+  :root[data-color-theme='cyber'] {
+    --accent: #008CB3;
+    --accent-hover: #007294;
+    --accent-rgb: 0, 140, 179;
+  }
+
+  .dark[data-color-theme='cyber'] {
+    --accent: #00B4D8;
+    --accent-hover: #22D3EE;
+    --accent-rgb: 0, 180, 216;
+  }
+
+  /* 工业系：铁锈铜 */
+  :root[data-color-theme='copper'] {
+    --accent: #A44A10;
+    --accent-hover: #883B0B;
+    --accent-rgb: 164, 74, 16;
+  }
+
+  .dark[data-color-theme='copper'] {
+    --accent: #C9611E;
+    --accent-hover: #DF7632;
+    --accent-rgb: 201, 97, 30;
+  }
+
+  /* Full-app cohesive themed surfaces (sidebars, player bar, canvas, cards & modals) */
+  :root[data-color-theme]:not([data-color-theme='orange']) {
+    --canvas: color-mix(in srgb, var(--accent) 8%, #F8F9FA);
+    --chrome: color-mix(in srgb, var(--accent) 13%, #FFFFFF);
+    --surface: color-mix(in srgb, var(--accent) 5%, #FFFFFF);
+  }
+
+  .dark[data-color-theme]:not([data-color-theme='orange']) {
+    --canvas: color-mix(in srgb, var(--accent) 10%, #0A0B0F);
+    --chrome: color-mix(in srgb, var(--accent) 16%, #0D0F16);
+    --surface: color-mix(in srgb, var(--accent) 19%, #12151E);
   }
 
   html,

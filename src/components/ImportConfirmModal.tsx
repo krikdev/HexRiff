@@ -166,7 +166,7 @@ const TreeCheckRow: React.FC<TreeCheckRowProps> = ({
           <span
             className={`w-[18px] h-[18px] rounded-[5px] border flex items-center justify-center transition-colors ${
               isAllChecked || isIndeterminate
-                ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                ? 'bg-accent border-accent text-white'
                 : 'border-neutral-400 dark:border-neutral-600 bg-transparent'
             }`}
           >
@@ -182,7 +182,7 @@ const TreeCheckRow: React.FC<TreeCheckRowProps> = ({
             className="flex items-center gap-2 min-w-0 flex-1 text-left"
           >
             {isExpanded ? (
-              <FolderOpen className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+              <FolderOpen className="w-4 h-4 text-accent shrink-0" />
             ) : (
               <Folder className="w-4 h-4 text-neutral-500 dark:text-neutral-400 shrink-0" />
             )}
@@ -228,7 +228,7 @@ const TreeCheckRow: React.FC<TreeCheckRowProps> = ({
               )}
               {node.hasLrc && (
                 <>
-                  <span className="text-[#D94A2B] dark:text-[#E85D3F]">LRC</span>
+                  <span className="text-accent">LRC</span>
                   <span aria-hidden="true">·</span>
                 </>
               )}
@@ -331,7 +331,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-6">
-      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#13151B] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-surface border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-5 sm:px-6 pt-5 pb-4 border-b border-black/[0.08] dark:border-white/[0.08]">
           <div className="min-w-0">
@@ -407,7 +407,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="按目录名或文件名筛选..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg bg-white dark:bg-[#0B0C0F] border border-black/10 dark:border-white/10 text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
+              className="w-full h-9 pl-9 pr-3 rounded-lg bg-canvas border border-black/10 dark:border-white/10 text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-accent"
             />
           </div>
 
@@ -415,7 +415,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
             <button
               type="button"
               onClick={() => setIncluded(new Set(allFilePaths))}
-              className="text-neutral-600 dark:text-neutral-300 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors whitespace-nowrap py-1"
+              className="text-neutral-600 dark:text-neutral-300 hover:text-accent transition-colors whitespace-nowrap py-1"
             >
               全选
             </button>
@@ -423,7 +423,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
             <button
               type="button"
               onClick={() => setIncluded(new Set())}
-              className="text-neutral-600 dark:text-neutral-300 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors whitespace-nowrap py-1"
+              className="text-neutral-600 dark:text-neutral-300 hover:text-accent transition-colors whitespace-nowrap py-1"
             >
               全部排除
             </button>
@@ -437,7 +437,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
                     : new Set(allFolderPaths)
                 )
               }
-              className="text-neutral-600 dark:text-neutral-300 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors whitespace-nowrap py-1"
+              className="text-neutral-600 dark:text-neutral-300 hover:text-accent transition-colors whitespace-nowrap py-1"
             >
               {expanded.size >= allFolderPaths.length ? '收起目录' : '展开全部'}
             </button>
@@ -472,7 +472,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
             {excludedCount > 0 && (
               <>
                 <span className="mx-1.5" aria-hidden="true">·</span>
-                <span className="text-[#D94A2B] dark:text-[#E85D3F]">已排除 {excludedCount} 项</span>
+                <span className="text-accent">已排除 {excludedCount} 项</span>
               </>
             )}
           </div>
@@ -489,7 +489,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
               <button
                 type="button"
                 onClick={onRelinkDuplicatesOnly}
-                className="h-10 px-5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
               >
                 更新本地文件关联
               </button>
@@ -498,7 +498,7 @@ export const ImportConfirmModal: React.FC<ImportConfirmModalProps> = ({
                 type="button"
                 disabled={selectedCount === 0}
                 onClick={handleConfirm}
-                className="h-10 px-5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity whitespace-nowrap"
+                className="h-10 px-5 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity whitespace-nowrap"
               >
                 确认导入 ({selectedCount})
               </button>

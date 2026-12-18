@@ -127,7 +127,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             <button
               type="button"
               onClick={onScanIosDocuments}
-              className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="h-10 px-4 rounded-lg bg-accent text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               <FolderPlus className="w-4 h-4" />
               <span>扫描本机 HexRiff 音乐目录</span>
@@ -136,7 +136,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             <button
               type="button"
               onClick={onPickDirectory}
-              className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="h-10 px-4 rounded-lg bg-accent text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               <FolderPlus className="w-4 h-4" />
               <span>导入本地音乐目录</span>
@@ -145,7 +145,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             <button
               type="button"
               onClick={onPickFolderInput}
-              className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="h-10 px-4 rounded-lg bg-accent text-white text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               <FolderPlus className="w-4 h-4" />
               <span>选择音乐文件夹</span>
@@ -168,7 +168,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
                 onClick={onRefreshFolders}
                 className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
               >
-                <RefreshCw className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
+                <RefreshCw className="w-4 h-4 text-accent" />
                 <span>增量刷新本地目录</span>
               </button>
               <button
@@ -226,7 +226,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             onClick={() => onExport('xml')}
             className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-40 inline-flex items-center gap-2 transition-colors whitespace-nowrap"
           >
-            <Download className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
+            <Download className="w-4 h-4 text-accent" />
             <span>导出 XML 索引</span>
           </button>
 
@@ -236,7 +236,7 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             onClick={() => onExport('json')}
             className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm font-medium text-[#111318] dark:text-neutral-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] disabled:opacity-40 inline-flex items-center gap-2 transition-colors whitespace-nowrap"
           >
-            <Download className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
+            <Download className="w-4 h-4 text-accent" />
             <span>导出 JSON 索引</span>
           </button>
 
@@ -257,9 +257,9 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
           3. macOS 与 iPhone 手动同步建议流程
         </h2>
         <div className="grid sm:grid-cols-2 gap-4 text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-          <div className="p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13151B] space-y-1.5">
+          <div className="p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-surface space-y-1.5">
             <div className="flex items-center gap-2 font-medium text-[#111318] dark:text-neutral-100">
-              <Laptop className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
+              <Laptop className="w-4 h-4 text-accent" />
               <span>macOS 桌面整理端</span>
             </div>
             <p>
@@ -267,9 +267,9 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13151B] space-y-1.5">
+          <div className="p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-surface space-y-1.5">
             <div className="flex items-center gap-2 font-medium text-[#111318] dark:text-neutral-100">
-              <Smartphone className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F]" />
+              <Smartphone className="w-4 h-4 text-accent" />
               <span>iPhone 移动聆听端</span>
             </div>
             <p>
@@ -285,13 +285,13 @@ export const SyncLibraryPanel: React.FC<SyncLibraryPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowExcluded((v) => !v)}
-            className="flex items-center gap-2 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors"
+            className="flex items-center gap-2 text-sm font-medium text-[#111318] dark:text-neutral-200 hover:text-accent transition-colors"
           >
             {showExcluded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
             <span>查看导入时已排除的路径 ({library.excludedPaths.length})</span>
           </button>
           {showExcluded && (
-            <ul className="mt-3 max-h-48 overflow-y-auto rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-[#0B0C0F] divide-y divide-black/[0.05] dark:divide-white/[0.05] text-xs font-mono-num text-neutral-600 dark:text-neutral-400">
+            <ul className="mt-3 max-h-48 overflow-y-auto rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-canvas divide-y divide-black/[0.05] dark:divide-white/[0.05] text-xs font-mono-num text-neutral-600 dark:text-neutral-400">
               {library.excludedPaths.map((p) => (
                 <li key={p} className="px-3.5 py-2 truncate">
                   {p}

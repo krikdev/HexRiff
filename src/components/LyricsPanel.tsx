@@ -128,7 +128,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                 title={showBilingualLyrics ? '仅显示主语言歌词' : '显示双语翻译歌词'}
                 className={`inline-flex items-center gap-1 h-7 px-2 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                   showBilingualLyrics
-                    ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                    ? 'bg-accent/12 dark:bg-accent/18 text-accent'
                     : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                 }`}
               >
@@ -139,7 +139,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors whitespace-nowrap shrink-0 h-7 px-2 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+              className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-accent transition-colors whitespace-nowrap shrink-0 h-7 px-2 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>关联 .lrc</span>
@@ -181,7 +181,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   onClick={() => onAdjustLyricOffset(track.id, 'reset')}
                   title="重置歌词偏移为 0.0s"
                   aria-label="重置歌词偏移"
-                  className="h-6 w-6 rounded bg-black/[0.04] dark:bg-white/[0.06] hover:text-[#D94A2B] dark:hover:text-[#E85D3F] flex items-center justify-center transition-colors"
+                  className="h-6 w-6 rounded bg-black/[0.04] dark:bg-white/[0.06] hover:text-accent flex items-center justify-center transition-colors"
                 >
                   <RotateCcw className="w-3 h-3" />
                 </button>
@@ -248,7 +248,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                     className={`leading-relaxed transition-all duration-200 ${
                       isActive
                         ? tIdx === 0
-                          ? 'text-base sm:text-lg font-semibold text-[#D94A2B] dark:text-[#E85D3F]'
+                          ? 'text-base sm:text-lg font-semibold text-accent'
                           : 'text-sm font-medium text-[#111318] dark:text-neutral-200 mt-0.5'
                         : isPast
                         ? tIdx === 0

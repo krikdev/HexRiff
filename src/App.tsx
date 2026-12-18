@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {BrandIcon} from './components/BrandIcon';
+import {ColorThemePicker} from './components/ColorThemePicker';
 import {FolderTreeNav} from './components/FolderTreeNav';
 import {GlobalSearchModal} from './components/GlobalSearchModal';
 import {ImportConfirmModal} from './components/ImportConfirmModal';
@@ -314,14 +315,14 @@ function HexRiffMainApp() {
     player.playableCount < player.library!.tracks.length;
 
   return (
-    <div className="h-dvh flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] text-[#111318] dark:text-[#F3F4F6] overflow-hidden">
+    <div className="h-dvh flex flex-col bg-canvas text-[#111318] dark:text-[#F3F4F6] overflow-hidden">
       <OfflineIndicator />
 
       {/* macOS Native Tauri Titlebar Clearance & Full-Width Draggable Window Header (Desktop only) */}
       {isTauriDesktopApp && (
         <div
           data-tauri-drag-region
-          className="hidden lg:flex h-7 w-full shrink-0 bg-white dark:bg-[#101218] border-b border-black/[0.06] dark:border-white/[0.06] select-none items-center justify-center"
+          className="hidden lg:flex h-7 w-full shrink-0 bg-chrome border-b border-black/[0.06] dark:border-white/[0.06] select-none items-center justify-center"
         >
           <span
             data-tauri-drag-region
@@ -379,7 +380,7 @@ function HexRiffMainApp() {
       />
 
       {/* MOBILE TOP APP BAR (< lg, respects iPhone Dynamic Island & Notch safe-area-inset-top) */}
-      <header className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] bg-white/90 dark:bg-[#101218]/90 backdrop-blur-md shrink-0 z-20 pt-safe">
+      <header className="lg:hidden border-b border-black/[0.08] dark:border-white/[0.08] bg-chrome/90 backdrop-blur-md shrink-0 z-20 pt-safe">
         <div className="flex items-center justify-between gap-3 px-4 h-[52px]">
           <button
             type="button"
@@ -402,6 +403,14 @@ function HexRiffMainApp() {
               </button>
             )}
             <PWAInstallButton compact />
+            <ColorThemePicker
+              colorTheme={player.colorTheme}
+              onChangeColorTheme={player.setColorTheme}
+              mode={player.theme}
+              onChangeMode={player.setTheme}
+              align="right"
+              compact
+            />
             <button
               type="button"
               onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
@@ -419,7 +428,7 @@ function HexRiffMainApp() {
         {/* DESKTOP LEFT SIDEBAR (resizable) */}
         <aside
           style={{width: `${leftSidebarWidth}px`}}
-          className="hidden lg:flex flex-col bg-white dark:bg-[#101218] shrink-0"
+          className="hidden lg:flex flex-col bg-chrome shrink-0"
         >
           {/* Sidebar Brand & Theme */}
           <div className="flex items-center justify-between px-5 h-16 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
@@ -432,14 +441,23 @@ function HexRiffMainApp() {
               <span>HexRiff</span>
             </button>
             {isTauriDesktopApp && <div data-tauri-drag-region className="flex-1 h-full" />}
-            <button
-              type="button"
-              onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
-              aria-label={player.theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors"
-            >
-              {player.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <ColorThemePicker
+                colorTheme={player.colorTheme}
+                onChangeColorTheme={player.setColorTheme}
+                mode={player.theme}
+                onChangeMode={player.setTheme}
+                align="left"
+              />
+              <button
+                type="button"
+                onClick={() => player.setTheme(player.theme === 'dark' ? 'light' : 'dark')}
+                aria-label={player.theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-[#111318] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors"
+              >
+                {player.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           {/* Primary Import & Global Search Actions */}
@@ -447,7 +465,7 @@ function HexRiffMainApp() {
             <button
               type="button"
               onClick={handleTriggerPrimaryImport}
-              className="w-full h-10 px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="w-full h-10 px-3.5 rounded-lg bg-accent text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               <FolderPlus className="w-4 h-4" />
               <span>导入本地目录</span>
@@ -491,7 +509,7 @@ function HexRiffMainApp() {
                       onClick={() => void player.refreshMountedFolders()}
                       title="增量刷新已挂载本地目录（检测新增歌曲与新歌词）"
                       aria-label="增量刷新本地目录"
-                      className="w-5 h-5 rounded flex items-center justify-center text-neutral-400 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                      className="w-5 h-5 rounded flex items-center justify-center text-neutral-400 hover:text-accent hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                     >
                       <RefreshCw className="w-3 h-3" />
                     </button>
@@ -540,15 +558,15 @@ function HexRiffMainApp() {
                 <span
                   className={`w-full transition-colors ${
                     resizingPane === 'sidebar-v'
-                      ? 'h-[2px] bg-[#D94A2B] dark:bg-[#E85D3F]'
-                      : 'h-[1px] bg-black/[0.08] dark:bg-white/[0.08] group-hover:h-[2px] group-hover:bg-[#D94A2B]/75 dark:group-hover:bg-[#E85D3F]/75'
+                      ? 'h-[2px] bg-accent'
+                      : 'h-[1px] bg-black/[0.08] dark:bg-white/[0.08] group-hover:h-[2px] group-hover:bg-accent/75'
                   }`}
                 />
                 <span
                   aria-hidden="true"
                   className={`absolute w-8 h-1 rounded-full transition-opacity ${
                     resizingPane === 'sidebar-v'
-                      ? 'bg-[#D94A2B] dark:bg-[#E85D3F] opacity-100'
+                      ? 'bg-accent opacity-100'
                       : 'bg-neutral-400/70 dark:bg-neutral-500/70 opacity-0 group-hover:opacity-100'
                   }`}
                 />
@@ -587,7 +605,7 @@ function HexRiffMainApp() {
                           onClick={() => setActiveView({type: 'playlist', id: pl.id})}
                           className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors min-h-[42px] ${
                             isActive
-                              ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F] font-medium'
+                              ? 'bg-accent/10 dark:bg-accent/15 text-accent font-medium'
                               : 'text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
                           }`}
                         >
@@ -624,7 +642,7 @@ function HexRiffMainApp() {
               onClick={() => setActiveView({type: 'sync'})}
               className={`w-full h-9 px-3 rounded-lg flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap ${
                 activeView.type === 'sync'
-                  ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F]'
+                  ? 'bg-accent/10 dark:bg-accent/15 text-accent'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -654,17 +672,17 @@ function HexRiffMainApp() {
           <span
             className={`w-[1px] h-full transition-colors ${
               resizingPane === 'left'
-                ? 'w-[2px] bg-[#D94A2B] dark:bg-[#E85D3F]'
-                : 'bg-black/[0.08] dark:bg-white/[0.08] group-hover:w-[2px] group-hover:bg-[#D94A2B]/75 dark:group-hover:bg-[#E85D3F]/75'
+                ? 'w-[2px] bg-accent'
+                : 'bg-black/[0.08] dark:bg-white/[0.08] group-hover:w-[2px] group-hover:bg-accent/75'
             }`}
           />
         </div>
 
         {/* CENTER MAIN VIEWPORT */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-[#F7F7F8] dark:bg-[#0B0C0F]">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-canvas">
           {/* Scanning / Tagging Progress Strip */}
           {(player.isScanning || player.isEnrichingTags) && (
-            <div className="px-4 sm:px-6 py-2 bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 border-b border-[#D94A2B]/20 text-xs text-[#D94A2B] dark:text-[#E85D3F] flex items-center justify-between shrink-0">
+            <div className="px-4 sm:px-6 py-2 bg-accent/10 dark:bg-accent/15 border-b border-accent/20 text-xs text-accent flex items-center justify-between shrink-0">
               <span>
                 {player.isScanning
                   ? `正在扫描本地目录结构与音频文件…（已发现 ${player.scanProgress} 首）`
@@ -776,7 +794,7 @@ function HexRiffMainApp() {
                   <button
                     type="button"
                     onClick={handleTriggerPrimaryImport}
-                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
+                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-accent text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity whitespace-nowrap"
                   >
                     <FolderPlus className="w-4 h-4" />
                     <span>{isTauriIosApp ? '扫描本机 HexRiff 目录' : '选择本地音乐目录'}</span>
@@ -820,7 +838,7 @@ function HexRiffMainApp() {
                     onClick={() =>
                       setPlaylistModalState({open: true, mode: 'create-only', trackIds: []})
                     }
-                    className="h-9 px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium inline-flex items-center gap-1.5"
+                    className="h-9 px-3.5 rounded-lg bg-accent text-white text-xs font-medium inline-flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" />
                     <span>新建歌单</span>
@@ -838,7 +856,7 @@ function HexRiffMainApp() {
                     </p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06] rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#13151B]">
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06] rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-surface">
                     {player.library.playlists.map((pl) => (
                       <button
                         key={pl.id}
@@ -923,15 +941,15 @@ function HexRiffMainApp() {
               <span
                 className={`w-[1px] h-full transition-colors ${
                   resizingPane === 'right'
-                    ? 'w-[2px] bg-[#D94A2B] dark:bg-[#E85D3F]'
-                    : 'bg-black/[0.08] dark:bg-white/[0.08] group-hover:w-[2px] group-hover:bg-[#D94A2B]/75 dark:group-hover:bg-[#E85D3F]/75'
+                    ? 'w-[2px] bg-accent'
+                    : 'bg-black/[0.08] dark:bg-white/[0.08] group-hover:w-[2px] group-hover:bg-accent/75'
                 }`}
               />
             </div>
 
             <aside
               style={{width: `${rightSidebarWidth}px`}}
-              className="hidden lg:flex flex-col bg-white dark:bg-[#101218] shrink-0"
+              className="hidden lg:flex flex-col bg-chrome shrink-0"
             >
               <div className="flex items-center gap-1 p-2.5 border-b border-black/[0.06] dark:border-white/[0.06] shrink-0">
                 <button
@@ -1050,7 +1068,7 @@ function HexRiffMainApp() {
       {/* MOBILE BOTTOM TAB BAR (< lg, thumb-zone 56px + safe area) */}
       <nav
         aria-label="主导航"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#101218]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.08] pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-chrome/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.08] pb-safe"
       >
         <div className="grid grid-cols-3 h-[54px] items-center">
           <button
@@ -1058,7 +1076,7 @@ function HexRiffMainApp() {
             onClick={() => setActiveView({type: 'folder', path: ''})}
             className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
               activeView.type === 'folder'
-                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                ? 'text-accent'
                 : 'text-neutral-500 dark:text-neutral-400'
             }`}
           >
@@ -1071,7 +1089,7 @@ function HexRiffMainApp() {
             onClick={() => setActiveView({type: 'playlists-hub'})}
             className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
               activeView.type === 'playlists-hub' || activeView.type === 'playlist'
-                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                ? 'text-accent'
                 : 'text-neutral-500 dark:text-neutral-400'
             }`}
           >
@@ -1084,7 +1102,7 @@ function HexRiffMainApp() {
             onClick={() => setActiveView({type: 'sync'})}
             className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
               activeView.type === 'sync'
-                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                ? 'text-accent'
                 : 'text-neutral-500 dark:text-neutral-400'
             }`}
           >

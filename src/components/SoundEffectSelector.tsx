@@ -90,7 +90,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
             <button
               type="button"
               onClick={handleCopyCurrentToCustom}
-              className="text-[11px] font-medium text-[#D94A2B] dark:text-[#E85D3F] hover:underline whitespace-nowrap"
+              className="text-[11px] font-medium text-accent hover:underline whitespace-nowrap"
             >
               基于当前预设微调
             </button>
@@ -113,7 +113,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
       </div>
 
       {/* 6-Band Interactive Sliders */}
-      <div className="space-y-2 rounded-xl bg-black/[0.025] dark:bg-[#0B0C0F] border border-black/[0.06] dark:border-white/[0.06] p-3">
+      <div className="space-y-2 rounded-xl bg-black/[0.025] dark:bg-canvas border border-black/[0.06] dark:border-white/[0.06] p-3">
         {EQ_BAND_LABELS.map((label, idx) => {
           const val = customEq.gains[idx];
           return (
@@ -129,12 +129,12 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                 value={val}
                 onChange={(e) => handleBandChange(idx, parseFloat(e.target.value))}
                 aria-label={`${label} 频段增益`}
-                className="flex-1 accent-[#D94A2B] dark:accent-[#E85D3F] h-1.5 cursor-pointer"
+                className="flex-1 accent-accent h-1.5 cursor-pointer"
               />
               <span
                 className={`w-12 text-right text-[11px] font-mono-num shrink-0 ${
                   val > 0
-                    ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                    ? 'text-accent'
                     : val < 0
                     ? 'text-sky-600 dark:text-sky-400'
                     : 'text-neutral-500 dark:text-neutral-400'
@@ -159,7 +159,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
             value={customEq.reverbWet}
             onChange={(e) => handleReverbChange(parseFloat(e.target.value))}
             aria-label="空间混响比例"
-            className="flex-1 accent-[#D94A2B] dark:accent-[#E85D3F] h-1.5 cursor-pointer"
+            className="flex-1 accent-accent h-1.5 cursor-pointer"
           />
           <span className="w-12 text-right text-[11px] font-mono-num text-neutral-600 dark:text-neutral-300 shrink-0">
             {Math.round(customEq.reverbWet * 100)}%
@@ -180,7 +180,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
           aria-label={`音效设置：${activePreset.name}`}
           className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
             isActive
-              ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+              ? 'bg-accent/12 dark:bg-accent/18 text-accent'
               : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300'
           }`}
         >
@@ -194,7 +194,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
             onClick={() => setOpen(false)}
           >
             <div
-              className="w-full max-w-lg rounded-t-2xl bg-white dark:bg-[#141720] border-t border-black/10 dark:border-white/10 p-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] shadow-2xl max-h-[84vh] flex flex-col"
+              className="w-full max-w-lg rounded-t-2xl bg-surface border-t border-black/10 dark:border-white/10 p-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] shadow-2xl max-h-[84vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
@@ -229,7 +229,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                   onClick={() => setTab('presets')}
                   className={`flex-1 h-8 rounded-md text-xs font-medium transition-colors ${
                     tab === 'presets'
-                      ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                      ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                       : 'text-neutral-500 dark:text-neutral-400'
                   }`}
                 >
@@ -240,7 +240,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                   onClick={() => setTab('custom')}
                   className={`flex-1 h-8 rounded-md text-xs font-medium transition-colors ${
                     tab === 'custom'
-                      ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                      ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                       : 'text-neutral-500 dark:text-neutral-400'
                   }`}
                 >
@@ -260,7 +260,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                           onClick={() => onChange(preset.id)}
                           className={`text-left p-3 rounded-xl border transition-colors min-h-[68px] ${
                             selected
-                              ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
+                              ? 'border-accent bg-accent/8 dark:bg-accent/14'
                               : 'border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03] hover:border-black/20 dark:hover:border-white/20'
                           }`}
                         >
@@ -268,14 +268,14 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                             <span
                               className={`text-sm font-semibold ${
                                 selected
-                                  ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                                  ? 'text-accent'
                                   : 'text-[#111318] dark:text-white'
                               }`}
                             >
                               {preset.name}
                             </span>
                             {selected && (
-                              <Check className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                              <Check className="w-4 h-4 text-accent shrink-0" />
                             )}
                           </div>
                           <p className="mt-1 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400 line-clamp-2">
@@ -306,7 +306,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
         aria-expanded={open}
         className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
           isActive || open
-            ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+            ? 'bg-accent/12 dark:bg-accent/18 text-accent'
             : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
         }`}
       >
@@ -318,7 +318,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
         <div
           role="dialog"
           aria-label="音效与均衡器"
-          className="absolute bottom-[calc(100%+12px)] right-0 z-50 w-[408px] rounded-2xl bg-white dark:bg-[#141720] border border-black/10 dark:border-white/12 shadow-2xl p-4"
+          className="absolute bottom-[calc(100%+12px)] right-0 z-50 w-[408px] rounded-2xl bg-surface border border-black/10 dark:border-white/12 shadow-2xl p-4"
         >
           <div className="flex items-start justify-between gap-2 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
             <div>
@@ -342,7 +342,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
           </div>
 
           {/* 6-band frequency curve bars */}
-          <div className="mt-3 px-2.5 py-2.5 rounded-xl bg-black/[0.03] dark:bg-[#0B0C0F] border border-black/[0.05] dark:border-white/[0.06]">
+          <div className="mt-3 px-2.5 py-2.5 rounded-xl bg-black/[0.03] dark:bg-canvas border border-black/[0.05] dark:border-white/[0.06]">
             <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400 mb-2 font-mono-num">
               <span>6 段均衡响应</span>
               <span>
@@ -366,7 +366,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                           db === 0
                             ? 'bg-neutral-400/45 dark:bg-neutral-600'
                             : positive
-                            ? 'bg-[#D94A2B] dark:bg-[#E85D3F]'
+                            ? 'bg-accent'
                             : 'bg-sky-500/75 dark:bg-sky-400/75'
                         }`}
                         style={{height: `${pct}%`}}
@@ -389,7 +389,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
               onClick={() => setTab('presets')}
               className={`flex-1 h-7 rounded-md text-xs font-medium transition-colors ${
                 tab === 'presets'
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                  ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                   : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >
@@ -400,7 +400,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
               onClick={() => setTab('custom')}
               className={`flex-1 h-7 rounded-md text-xs font-medium transition-colors ${
                 tab === 'custom'
-                  ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                  ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                   : 'text-neutral-500 dark:text-neutral-400'
               }`}
             >
@@ -419,7 +419,7 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                     onClick={() => onChange(preset.id)}
                     className={`text-left px-2.5 py-2 rounded-xl border transition-colors ${
                       selected
-                        ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
+                        ? 'border-accent bg-accent/8 dark:bg-accent/14'
                         : 'border-black/[0.07] dark:border-white/[0.07] bg-black/[0.015] dark:bg-white/[0.025] hover:border-black/20 dark:hover:border-white/20'
                     }`}
                   >
@@ -427,14 +427,14 @@ export const SoundEffectSelector: React.FC<SoundEffectSelectorProps> = ({
                       <span
                         className={`text-xs font-semibold truncate ${
                           selected
-                            ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                            ? 'text-accent'
                             : 'text-[#111318] dark:text-neutral-100'
                         }`}
                       >
                         {preset.name}
                       </span>
                       {selected && (
-                        <Check className="w-3.5 h-3.5 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                        <Check className="w-3.5 h-3.5 text-accent shrink-0" />
                       )}
                     </div>
                     <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">

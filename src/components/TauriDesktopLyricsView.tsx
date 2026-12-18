@@ -1,5 +1,11 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Unlock, X} from 'lucide-react';
+import {
+  applyColorThemeToDocument,
+  COLOR_THEME_STORAGE_KEY,
+  isValidColorTheme,
+  readStoredColorTheme,
+} from '../utils/colorThemes';
 import {findActiveLyricIndex} from '../utils/lrcParser';
 import {
   closeNativeDesktopLyrics,
@@ -28,8 +34,17 @@ export const TauriDesktopLyricsView: React.FC = () => {
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
+    document.documentElement.classList.add('dark');
+    applyColorThemeToDocument(readStoredColorTheme());
     // Freshly opened desktop lyrics window always starts unlocked & draggable
     publishNativeLyricsLocked(false);
+
+    const onStorageTheme = (e: StorageEvent) => {
+      if (e.key === COLOR_THEME_STORAGE_KEY && isValidColorTheme(e.newValue)) {
+        applyColorThemeToDocument(e.newValue);
+      }
+    };
+    window.addEventListener('storage', onStorageTheme);
 
     const unsubscribeState = subscribeDesktopLyricsState((next) => {
       setState(next);
@@ -44,6 +59,7 @@ export const TauriDesktopLyricsView: React.FC = () => {
     };
     window.addEventListener('beforeunload', onUnload);
     return () => {
+      window.removeEventListener('storage', onStorageTheme);
       unsubscribeState();
       unsubscribeLocked();
       window.removeEventListener('beforeunload', onUnload);
@@ -143,7 +159,9 @@ export const TauriDesktopLyricsView: React.FC = () => {
         )}
         <p
           className="text-[24px] font-bold text-[#F9FAFB] truncate"
-          style={{textShadow: '0 2px 12px rgba(0,0,0,0.92), 0 0 18px rgba(232,93,63,0.45)'}}
+          style={{
+            textShadow: '0 2px 12px rgba(0,0,0,0.92), 0 0 18px rgba(var(--accent-rgb), 0.5)',
+          }}
         >
           {activeLine}
         </p>

@@ -164,7 +164,7 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
           }}
           className={`group flex items-center gap-1 py-1.5 pr-1.5 rounded-lg cursor-pointer transition-colors min-h-[36px] ${
             isSelected
-              ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/15 text-[#D94A2B] dark:text-[#E85D3F] font-medium'
+              ? 'bg-accent/10 dark:bg-accent/15 text-accent font-medium'
               : isChecked
               ? 'bg-black/[0.04] dark:bg-white/[0.06] text-[#111318] dark:text-white'
               : 'text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
@@ -198,7 +198,7 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
               <span
                 className={`w-[15px] h-[15px] rounded-[4px] border flex items-center justify-center transition-colors ${
                   isChecked || isIndeterminate
-                    ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                    ? 'bg-accent border-accent text-white'
                     : 'border-neutral-400/80 dark:border-neutral-600 hover:border-neutral-600 dark:hover:border-neutral-400'
                 }`}
               >
@@ -264,7 +264,7 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
       {minimalSelected.length > 0 && (
         <div className="px-2 py-2 mb-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.08] dark:border-white/[0.1] text-xs space-y-2">
           <div className="flex items-center justify-between gap-1.5">
-            <span className="font-mono-num font-medium text-[#D94A2B] dark:text-[#E85D3F] truncate">
+            <span className="font-mono-num font-medium text-accent truncate">
               已选 {minimalSelected.length} 个目录
             </span>
             <button
@@ -281,7 +281,7 @@ export const FolderTreeNav: React.FC<FolderTreeNavProps> = ({
               type="button"
               onClick={handleBatchEnqueue}
               title="批量将已选目录下的歌曲追加到播放队列末尾（不打断当前播放）"
-              className="h-7 px-1.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] text-white font-medium inline-flex items-center justify-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+              className="h-7 px-1.5 rounded-md bg-accent text-white font-medium inline-flex items-center justify-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               <ListPlus className="w-3 h-3 shrink-0" />
               <span>入队</span>

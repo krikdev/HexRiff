@@ -269,7 +269,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
           <span
             className={`w-[16px] h-[16px] rounded-[4px] border flex items-center justify-center transition-colors ${
               allSelected
-                ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                ? 'bg-accent border-accent text-white'
                 : 'border-neutral-400 dark:border-neutral-600'
             }`}
           >
@@ -290,7 +290,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   setSelectedIds(new Set());
                 }}
                 title="将已选歌曲加入歌单"
-                className="h-7 px-2 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+                className="h-7 px-2 rounded-md bg-accent text-white text-xs font-medium inline-flex items-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
               >
                 <ListPlus className="w-3.5 h-3.5 shrink-0" />
                 <span>入单</span>
@@ -376,14 +376,14 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                 className={`group flex items-center gap-1.5 px-2.5 border-b border-black/[0.05] dark:border-white/[0.05] transition-colors select-none cursor-grab active:cursor-grabbing ${
                   isDropTarget
                     ? dropAtBottom
-                      ? 'border-b-2 border-b-[#D94A2B] dark:border-b-[#E85D3F]'
-                      : 'border-t-2 border-t-[#D94A2B] dark:border-t-[#E85D3F]'
+                      ? 'border-b-2 border-b-accent'
+                      : 'border-t-2 border-t-accent'
                     : ''
                 } ${
                   isDragging
-                    ? 'opacity-55 bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18'
+                    ? 'opacity-55 bg-accent/12 dark:bg-accent/18'
                     : isCurrent
-                    ? 'bg-[#D94A2B]/8 dark:bg-[#E85D3F]/12'
+                    ? 'bg-accent/8 dark:bg-accent/12'
                     : isSelected || isFocused
                     ? 'bg-black/[0.04] dark:bg-white/[0.05]'
                     : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
@@ -412,7 +412,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   <span
                     className={`w-[15px] h-[15px] rounded-[4px] border flex items-center justify-center transition-colors ${
                       isSelected
-                        ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                        ? 'bg-accent border-accent text-white'
                         : 'border-neutral-400/80 dark:border-neutral-600'
                     }`}
                   >
@@ -426,7 +426,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   className="text-right pr-1 text-xs font-mono-num tabular-nums whitespace-nowrap text-neutral-400 shrink-0 inline-flex items-center justify-end"
                 >
                   {isCurrent && isPlaying ? (
-                    <Play className="w-3 h-3 fill-[#D94A2B] text-[#D94A2B] dark:fill-[#E85D3F] dark:text-[#E85D3F]" />
+                    <Play className="w-3 h-3 fill-accent text-accent" />
                   ) : (
                     idx + 1
                   )}
@@ -437,7 +437,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   <p
                     className={`text-sm truncate ${
                       isCurrent
-                        ? 'font-semibold text-[#D94A2B] dark:text-[#E85D3F]'
+                        ? 'font-semibold text-accent'
                         : 'text-[#111318] dark:text-neutral-200'
                     }`}
                   >
@@ -458,7 +458,7 @@ export const QueuePanel: React.FC<QueuePanelProps> = ({
                   onDoubleClick={(e) => e.stopPropagation()}
                   title="加入歌单"
                   aria-label={`将 ${track.title} 加入歌单`}
-                  className="w-7 h-7 flex items-center justify-center rounded-md text-neutral-400 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-all shrink-0"
+                  className="w-7 h-7 flex items-center justify-center rounded-md text-neutral-400 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 hover:text-accent hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-all shrink-0"
                 >
                   <ListPlus className="w-3.5 h-3.5" />
                 </button>

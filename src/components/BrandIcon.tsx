@@ -42,7 +42,7 @@ export const BrandIcon: React.FC<BrandIconProps> = ({
           />
           <polygon points="124,256 196,178 228,178 162,256 228,334 196,334" fill="#E2E8F0" />
           <polygon points="388,256 316,178 284,178 350,256 284,334 316,334" fill="#E2E8F0" />
-          <polygon points="284,124 204,262 254,262 228,388 308,250 258,250" fill="#E85D3F" />
+          <polygon points="284,124 204,262 254,262 228,388 308,250 258,250" fill="var(--accent)" />
         </svg>
       )}
     </span>

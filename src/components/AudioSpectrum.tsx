@@ -49,7 +49,10 @@ export const AudioSpectrum: React.FC<AudioSpectrumProps> = ({
 
       const hasLiveFft = isPlaying && getFrequencyData(bins);
       const isDark = document.documentElement.classList.contains('dark');
-      const accentColor = isDark ? '#E85D3F' : '#D94A2B';
+      const computedAccent = getComputedStyle(document.documentElement)
+        .getPropertyValue('--accent')
+        .trim();
+      const accentColor = computedAccent || (isDark ? '#E85D3F' : '#D94A2B');
 
       const gap = variant === 'sheet' ? 3 : 2;
       const barWidth = Math.max(2, (width - gap * (barCount - 1)) / barCount);

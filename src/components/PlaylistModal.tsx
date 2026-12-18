@@ -40,7 +40,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#13151B] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden pb-safe"
+        className="w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-surface border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-black/[0.08] dark:border-white/[0.08]">
@@ -72,12 +72,12 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="例如：深夜车内、无损精选、工作白噪音..."
-                className="flex-1 h-10 px-3 rounded-lg bg-black/[0.03] dark:bg-[#0B0C0F] border border-black/10 dark:border-white/10 text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
+                className="flex-1 h-10 px-3 rounded-lg bg-black/[0.03] dark:bg-canvas border border-black/10 dark:border-white/10 text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-accent"
               />
               <button
                 type="submit"
                 disabled={!newName.trim()}
-                className="h-10 px-4 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap shrink-0"
+                className="h-10 px-4 rounded-lg bg-accent text-white text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>创建</span>
@@ -124,7 +124,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                         }}
                         className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors min-h-[48px] ${
                           allIncluded
-                            ? 'bg-[#D94A2B]/[0.05] dark:bg-[#E85D3F]/[0.08] hover:bg-[#D94A2B]/[0.09] dark:hover:bg-[#E85D3F]/[0.12]'
+                            ? 'bg-accent/[0.05] dark:bg-accent/[0.08] hover:bg-accent/[0.09] dark:hover:bg-accent/[0.12]'
                             : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
                         }`}
                       >
@@ -132,9 +132,9 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                           <span
                             className={`w-[17px] h-[17px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 ${
                               allIncluded
-                                ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                                ? 'bg-accent border-accent text-white'
                                 : someIncluded
-                                ? 'bg-[#D94A2B]/15 dark:bg-[#E85D3F]/22 border-[#D94A2B] dark:border-[#E85D3F] text-[#D94A2B] dark:text-[#E85D3F]'
+                                ? 'bg-accent/15 dark:bg-accent/22 border-accent text-accent'
                                 : 'border-neutral-400/80 dark:border-neutral-600'
                             }`}
                           >
@@ -150,12 +150,12 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           {allIncluded && (
-                            <span className="text-[11px] font-medium text-[#D94A2B] dark:text-[#E85D3F]">
+                            <span className="text-[11px] font-medium text-accent">
                               已加入
                             </span>
                           )}
                           {someIncluded && (
-                            <span className="text-[11px] font-mono-num text-[#D94A2B] dark:text-[#E85D3F]">
+                            <span className="text-[11px] font-mono-num text-accent">
                               已含 {matchedCount}/{trackIdsToAdd.length}
                             </span>
                           )}
@@ -177,7 +177,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-sm font-medium hover:opacity-90 transition-opacity"
+              className="h-9 px-5 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity"
             >
               完成
             </button>

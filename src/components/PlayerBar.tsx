@@ -290,7 +290,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
   return (
     <>
       {/* DESKTOP BOTTOM PLAYER AREA (>= lg) */}
-      <footer className="hidden lg:flex flex-col border-t border-black/[0.08] dark:border-white/[0.08] bg-white/95 dark:bg-[#101218]/95 backdrop-blur-md shrink-0 z-30">
+      <footer className="hidden lg:flex flex-col border-t border-black/[0.08] dark:border-white/[0.08] bg-chrome/95 backdrop-blur-md shrink-0 z-30">
         {/* Docked Transparent Borderless 3-Row Upward-Scrolling Lyrics */}
         {showDesktopDockedLyrics && (
           <FloatingLyricsOverlay
@@ -343,7 +343,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                     onClick={() => onAddCurrentToPlaylist(currentTrack.id)}
                     title="将当前歌曲加入歌单"
                     aria-label="将当前歌曲加入歌单"
-                    className="p-1 rounded text-neutral-400 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors shrink-0"
+                    className="p-1 rounded text-neutral-400 hover:text-accent transition-colors shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -387,7 +387,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 aria-label={`播放模式：${playModeLabel(playMode)}`}
                 className={`h-8 px-2 rounded-md inline-flex items-center gap-1.5 text-xs transition-colors ${
                   playMode !== 'repeat-all'
-                    ? 'text-[#D94A2B] dark:text-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/12'
+                    ? 'text-accent bg-accent/8 dark:bg-accent/12'
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111318] dark:hover:text-white'
                 }`}
               >
@@ -410,7 +410,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 onClick={onTogglePlay}
                 title={isPlaying ? '暂停 (Space)' : '播放 (Space)'}
                 aria-label={isPlaying ? '暂停' : '播放'}
-                className="w-10 h-10 rounded-full bg-[#D94A2B] dark:bg-[#E85D3F] text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all shadow-sm"
+                className="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all shadow-sm"
               >
                 {isPlaying ? (
                   <Pause className="w-4 h-4 fill-current" />
@@ -444,7 +444,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <div className="relative flex-1 h-4 flex items-center">
                 <div className="w-full h-1 rounded-full bg-black/10 dark:bg-white/12 overflow-hidden">
                   <div
-                    className="h-full bg-[#D94A2B] dark:bg-[#E85D3F]"
+                    className="h-full bg-accent"
                     style={{width: `${progressPercent}%`}}
                   />
                 </div>
@@ -483,7 +483,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               aria-label="切换频谱律动"
               className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
                 showSpectrum
-                  ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                  ? 'bg-accent/12 dark:bg-accent/18 text-accent'
                   : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -496,7 +496,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               title={showBottomMarquee ? '隐藏底栏滚动歌词' : '在底部播放区展示匀速滚动歌词（自动关闭其他桌面歌词）'}
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
                 showBottomBarLyric && !showFloatingLyrics && !isCrossAppOpen
-                  ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                  ? 'bg-accent/12 dark:bg-accent/18 text-accent'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -514,7 +514,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               }
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
                 showFloatingLyrics && !isCrossAppOpen
-                  ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white'
+                  ? 'bg-accent text-white'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -534,7 +534,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 aria-label="跨应用置顶歌词窗"
                 className={`h-8 w-8 rounded-lg inline-flex items-center justify-center transition-colors shrink-0 ${
                   isCrossAppOpen
-                    ? 'bg-[#D94A2B] dark:bg-[#E85D3F] text-white'
+                    ? 'bg-accent text-white'
                     : 'text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
                 }`}
               >
@@ -574,7 +574,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               onClick={() => onToggleDesktopSideTab('lyrics')}
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
                 desktopSideTab === 'lyrics'
-                  ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                  ? 'bg-accent/12 dark:bg-accent/18 text-accent'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -587,7 +587,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               onClick={() => onToggleDesktopSideTab('queue')}
               className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
                 desktopSideTab === 'queue'
-                  ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                  ? 'bg-accent/12 dark:bg-accent/18 text-accent'
                   : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
               }`}
             >
@@ -634,10 +634,10 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
 
       {/* MOBILE COMPACT MINI PLAYER BAR (< lg) WITH LIVE LYRIC LINE */}
       {currentTrack && (
-        <div className="lg:hidden fixed left-3 right-3 bottom-[calc(58px+env(safe-area-inset-bottom,0px))] z-30 rounded-xl bg-white/95 dark:bg-[#171A23]/95 backdrop-blur-md border border-black/10 dark:border-white/12 shadow-xl overflow-hidden">
+        <div className="lg:hidden fixed left-3 right-3 bottom-[calc(58px+env(safe-area-inset-bottom,0px))] z-30 rounded-xl bg-chrome/95 backdrop-blur-md border border-black/10 dark:border-white/12 shadow-xl overflow-hidden">
           <div className="h-[2px] w-full bg-black/5 dark:bg-white/10">
             <div
-              className="h-full bg-[#D94A2B] dark:bg-[#E85D3F]"
+              className="h-full bg-accent"
               style={{width: `${progressPercent}%`}}
             />
           </div>
@@ -661,7 +661,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 <p
                   className={`text-xs truncate ${
                     livePrimaryLine
-                      ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                      ? 'text-accent'
                       : 'text-neutral-500 dark:text-neutral-400'
                   }`}
                 >
@@ -697,7 +697,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
 
       {/* MOBILE FULL-SCREEN NOW PLAYING & LYRICS SHEET WITH AMBIENT COVER GLOW */}
       {mobileSheetOpen && currentTrack && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-[#F7F7F8] dark:bg-[#0B0C0F] pt-safe pb-safe overflow-hidden">
+        <div className="lg:hidden fixed inset-0 z-50 flex flex-col bg-canvas pt-safe pb-safe overflow-hidden">
           {/* Dark-mode cover-derived ambient radial glow */}
           {ambientRgb && (
             <div
@@ -734,7 +734,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                   onClick={() => setMobileSheetTab(tab.id)}
                   className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     mobileSheetTab === tab.id
-                      ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                      ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                       : 'text-neutral-500 dark:text-neutral-400'
                   }`}
                 >
@@ -803,7 +803,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                     aria-label="切换频谱"
                     className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-medium transition-colors ${
                       showSpectrum
-                        ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+                        ? 'bg-accent/12 dark:bg-accent/18 text-accent'
                         : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300'
                     }`}
                   >
@@ -865,7 +865,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
               <div className="relative w-full h-5 flex items-center">
                 <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/15 overflow-hidden">
                   <div
-                    className="h-full bg-[#D94A2B] dark:bg-[#E85D3F]"
+                    className="h-full bg-accent"
                     style={{width: `${progressPercent}%`}}
                   />
                 </div>
@@ -893,7 +893,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 aria-label={`播放模式：${playModeLabel(playMode)}`}
                 className={`min-w-[48px] min-h-[48px] flex flex-col items-center justify-center rounded-xl transition-colors ${
                   playMode !== 'repeat-all'
-                    ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                    ? 'text-accent'
                     : 'text-neutral-500 dark:text-neutral-400'
                 }`}
               >
@@ -914,7 +914,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 type="button"
                 onClick={onTogglePlay}
                 aria-label={isPlaying ? '暂停' : '播放'}
-                className="w-16 h-16 rounded-full bg-[#D94A2B] dark:bg-[#E85D3F] text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+                className="w-16 h-16 rounded-full bg-accent text-white flex items-center justify-center shadow-lg active:scale-95 transition-transform"
               >
                 {isPlaying ? (
                   <Pause className="w-7 h-7 fill-current" />
@@ -938,7 +938,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                 aria-label="切换歌词视图"
                 className={`min-w-[48px] min-h-[48px] flex flex-col items-center justify-center rounded-xl transition-colors ${
                   mobileSheetTab === 'lyrics'
-                    ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                    ? 'text-accent'
                     : 'text-neutral-500 dark:text-neutral-400'
                 }`}
               >

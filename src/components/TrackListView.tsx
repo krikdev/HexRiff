@@ -377,7 +377,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="搜索曲目..."
-                  className="w-full h-9 pl-8 sm:pl-9 pr-7 sm:pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-xs sm:text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
+                  className="w-full h-9 pl-8 sm:pl-9 pr-7 sm:pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-xs sm:text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-accent"
                 />
                 {searchQuery && (
                   <button
@@ -399,7 +399,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       onPlayTracks(recursiveFolderTrackIds, recursiveFolderTrackIds[0], folderNode.name)
                     }
                     title="追加当前目录及子目录全部歌曲到播放队列并播放"
-                    className="h-9 px-3 sm:px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
+                    className="h-9 px-3 sm:px-3.5 rounded-lg bg-accent text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
                   >
                     <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                     <span>播放全部</span>
@@ -471,11 +471,11 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         autoFocus
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
-                        className="h-9 px-3 rounded-lg bg-black/[0.04] dark:bg-[#0B0C0F] border border-[#D94A2B] dark:border-[#E85D3F] text-base font-semibold text-[#111318] dark:text-white flex-1 focus:outline-none"
+                        className="h-9 px-3 rounded-lg bg-black/[0.04] dark:bg-canvas border border-accent text-base font-semibold text-[#111318] dark:text-white flex-1 focus:outline-none"
                       />
                       <button
                         type="submit"
-                        className="h-9 px-3 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs font-medium whitespace-nowrap"
+                        className="h-9 px-3 rounded-lg bg-accent text-white text-xs font-medium whitespace-nowrap"
                       >
                         保存
                       </button>
@@ -512,7 +512,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         playlist.name
                       )
                     }
-                    className="h-9 px-3.5 rounded-lg bg-[#D94A2B] dark:bg-[#E85D3F] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap"
+                    className="h-9 px-3.5 rounded-lg bg-accent text-white text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>播放全部</span>
@@ -549,7 +549,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="搜索歌单内曲目..."
-                  className="w-full h-9 pl-9 pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#D94A2B] dark:focus:border-[#E85D3F]"
+                  className="w-full h-9 pl-9 pr-8 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.08] text-sm text-[#111318] dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-accent"
                 />
                 {searchQuery && (
                   <button
@@ -585,7 +585,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                   <span
                     className={`w-[16px] h-[16px] rounded-[4px] border flex items-center justify-center transition-colors ${
                       allSubfoldersSelected
-                        ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                        ? 'bg-accent border-accent text-white'
                         : 'border-neutral-400 dark:border-neutral-600'
                     }`}
                   >
@@ -607,7 +607,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         setSelectedFolderPaths(new Set());
                       }}
                       title="批量将已选目录下的歌曲追加到播放队列（不打断当前播放）"
-                      className="h-7 px-2.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] text-white font-medium inline-flex items-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+                      className="h-7 px-2.5 rounded-md bg-accent text-white font-medium inline-flex items-center gap-1 hover:opacity-90 transition-opacity whitespace-nowrap"
                     >
                       <ListPlus className="w-3.5 h-3.5" />
                       <span>入队</span>
@@ -658,7 +658,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       aria-label="紧凑列表视图"
                       className={`h-6 px-2 rounded-md inline-flex items-center gap-1 transition-colors ${
                         subfolderViewMode === 'list'
-                          ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                          ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                           : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111318] dark:hover:text-white'
                       }`}
                     >
@@ -672,7 +672,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       aria-label="专辑封面墙视图"
                       className={`h-6 px-2 rounded-md inline-flex items-center gap-1 transition-colors ${
                         subfolderViewMode === 'grid'
-                          ? 'bg-white dark:bg-[#1E222E] text-[#111318] dark:text-white shadow-sm'
+                          ? 'bg-white/90 dark:bg-white/[0.12] text-[#111318] dark:text-white shadow-sm'
                           : 'text-neutral-500 dark:text-neutral-400 hover:text-[#111318] dark:hover:text-white'
                       }`}
                     >
@@ -693,8 +693,8 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       key={sub.path}
                       className={`group flex items-center gap-2 px-2.5 py-2.5 rounded-xl border transition-colors min-h-[52px] ${
                         isFolderChecked
-                          ? 'border-[#D94A2B]/50 dark:border-[#E85D3F]/50 bg-[#D94A2B]/[0.04] dark:bg-[#E85D3F]/[0.07]'
-                          : 'border-black/[0.07] dark:border-white/[0.07] bg-white dark:bg-[#13151B] hover:border-black/15 dark:hover:border-white/15'
+                          ? 'border-accent/50 bg-accent/[0.04] dark:bg-accent/[0.07]'
+                          : 'border-black/[0.07] dark:border-white/[0.07] bg-surface hover:border-black/15 dark:hover:border-white/15'
                       }`}
                     >
                       <button
@@ -709,7 +709,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         <span
                           className={`w-[16px] h-[16px] rounded-[4px] border flex items-center justify-center transition-colors ${
                             isFolderChecked
-                              ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                              ? 'bg-accent border-accent text-white'
                               : 'border-neutral-400/80 dark:border-neutral-600 hover:border-neutral-600 dark:hover:border-neutral-400'
                           }`}
                         >
@@ -726,7 +726,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         className="flex items-center justify-between gap-3 flex-1 min-w-0 text-left pr-1"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <Folder className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                          <Folder className="w-4 h-4 text-accent shrink-0" />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium text-[#111318] dark:text-neutral-100 truncate">
                               {sub.name}
@@ -755,8 +755,8 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       key={sub.path}
                       className={`group relative rounded-xl border p-2.5 transition-colors flex flex-col ${
                         isFolderChecked
-                          ? 'border-[#D94A2B]/60 dark:border-[#E85D3F]/60 bg-[#D94A2B]/[0.05] dark:bg-[#E85D3F]/[0.08]'
-                          : 'border-black/[0.07] dark:border-white/[0.07] bg-white dark:bg-[#13151B] hover:border-black/15 dark:hover:border-white/15'
+                          ? 'border-accent/60 bg-accent/[0.05] dark:bg-accent/[0.08]'
+                          : 'border-black/[0.07] dark:border-white/[0.07] bg-surface hover:border-black/15 dark:hover:border-white/15'
                       }`}
                     >
                       <button
@@ -771,7 +771,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         <span
                           className={`w-[15px] h-[15px] rounded-[3px] border flex items-center justify-center transition-colors ${
                             isFolderChecked
-                              ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                              ? 'bg-accent border-accent text-white'
                               : 'border-white/80'
                           }`}
                         >
@@ -812,7 +812,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
         {filteredTracks.length > 0 ? (
           <div>
             {/* Flush sticky header bar (select all + batch actions OR sort selector) */}
-            <div className="sticky top-0 z-10 -mx-2 sm:-mx-5 px-4 sm:px-8 py-2.5 mb-1 border-b border-black/[0.06] dark:border-white/[0.06] bg-[#F7F7F8] dark:bg-[#0B0C0F] flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+            <div className="sticky top-0 z-10 -mx-2 sm:-mx-5 px-4 sm:px-8 py-2.5 mb-1 border-b border-black/[0.06] dark:border-white/[0.06] bg-canvas flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <button
                 type="button"
                 onClick={toggleSelectAll}
@@ -821,7 +821,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                 <span
                   className={`w-[17px] h-[17px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 ${
                     allVisibleSelected
-                      ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                      ? 'bg-accent border-accent text-white'
                       : 'border-neutral-400 dark:border-neutral-600'
                   }`}
                 >
@@ -869,7 +869,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       clearSelection();
                     }}
                     title="将已选歌曲加入歌单"
-                    className="h-7 px-2 sm:px-2.5 rounded-md bg-[#D94A2B] dark:bg-[#E85D3F] hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1 transition-opacity whitespace-nowrap"
+                    className="h-7 px-2 sm:px-2.5 rounded-md bg-accent hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1 transition-opacity whitespace-nowrap"
                   >
                     <ListPlus className="w-3.5 h-3.5 shrink-0" />
                     <span>入单</span>
@@ -913,10 +913,10 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                     id="hexriff-track-sort"
                     value={sortField}
                     onChange={(e) => setSortField(e.target.value as TrackSortField)}
-                    className="h-7 px-2 rounded-md bg-black/[0.04] dark:bg-white/[0.06] border border-transparent hover:border-black/10 dark:hover:border-white/10 text-xs text-neutral-700 dark:text-neutral-300 focus:outline-none focus:border-[#D94A2B]"
+                    className="h-7 px-2 rounded-md bg-black/[0.04] dark:bg-white/[0.06] border border-transparent hover:border-black/10 dark:hover:border-white/10 text-xs text-neutral-700 dark:text-neutral-300 focus:outline-none focus:border-accent"
                   >
                     {SORT_OPTIONS.map((opt) => (
-                      <option key={opt.field} value={opt.field} className="bg-white dark:bg-[#141720]">
+                      <option key={opt.field} value={opt.field} className="bg-surface">
                         排序：{opt.label}
                       </option>
                     ))}
@@ -977,7 +977,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                       title="双击追加并播放此曲"
                       className={`group flex items-center gap-2.5 sm:gap-3 px-2 sm:px-3 h-full rounded-lg transition-colors select-none cursor-default ${
                         isCurrent
-                          ? 'bg-[#D94A2B]/8 dark:bg-[#E85D3F]/12'
+                          ? 'bg-accent/8 dark:bg-accent/12'
                           : isSelected || isFocused
                           ? 'bg-black/[0.04] dark:bg-white/[0.05]'
                           : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
@@ -997,7 +997,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         <span
                           className={`w-[17px] h-[17px] rounded-[4px] border flex items-center justify-center transition-colors ${
                             isSelected
-                              ? 'bg-[#D94A2B] dark:bg-[#E85D3F] border-[#D94A2B] dark:border-[#E85D3F] text-white'
+                              ? 'bg-accent border-accent text-white'
                               : 'border-neutral-400/80 dark:border-neutral-600 hover:border-neutral-600 dark:hover:border-neutral-400'
                           }`}
                         >
@@ -1013,7 +1013,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                         className="text-right pr-0.5 text-xs font-mono-num tabular-nums whitespace-nowrap text-neutral-400 shrink-0 hidden sm:inline-flex items-center justify-end"
                       >
                         {isCurrent && isPlaying ? (
-                          <Play className="w-3.5 h-3.5 fill-[#D94A2B] text-[#D94A2B] dark:fill-[#E85D3F] dark:text-[#E85D3F]" />
+                          <Play className="w-3.5 h-3.5 fill-accent text-accent" />
                         ) : (
                           <span>{String(index + 1).padStart(2, '0')}</span>
                         )}
@@ -1031,7 +1031,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                           <p
                             className={`text-sm font-medium truncate ${
                               isCurrent
-                                ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                                ? 'text-accent'
                                 : playable
                                 ? 'text-[#111318] dark:text-[#F3F4F6]'
                                 : 'text-neutral-500 dark:text-neutral-400'
@@ -1080,7 +1080,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                           }}
                           title="追加并播放此曲"
                           aria-label={`追加并播放 ${track.title}`}
-                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-accent hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                         </button>
@@ -1092,7 +1092,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                           }}
                           title="下一首播放（插队到当前曲后）"
                           aria-label={`下一首播放 ${track.title}`}
-                          className="hidden sm:flex w-8 h-8 sm:w-9 sm:h-9 rounded-lg items-center justify-center text-neutral-400 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                          className="hidden sm:flex w-8 h-8 sm:w-9 sm:h-9 rounded-lg items-center justify-center text-neutral-400 hover:text-accent hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                         >
                           <CornerDownRight className="w-4 h-4" />
                         </button>
@@ -1116,7 +1116,7 @@ export const TrackListView: React.FC<TrackListViewProps> = ({
                           }}
                           title="加入歌单"
                           aria-label={`将 ${track.title} 加入歌单`}
-                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
+                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-neutral-400 hover:text-accent hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                         >
                           <ListPlus className="w-4 h-4" />
                         </button>

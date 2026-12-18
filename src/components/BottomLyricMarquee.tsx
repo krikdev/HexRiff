@@ -169,7 +169,7 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
         <button
           type="button"
           onClick={onOpenFullLyrics}
-          className="text-sm text-neutral-400 dark:text-neutral-500 hover:text-[#D94A2B] dark:hover:text-[#E85D3F] transition-colors truncate max-w-2xl"
+          className="text-sm text-neutral-400 dark:text-neutral-500 hover:text-accent transition-colors truncate max-w-2xl"
         >
           {trackTitle} · 暂无同步歌词
         </button>
@@ -219,7 +219,7 @@ export const BottomLyricMarquee: React.FC<BottomLyricMarqueeProps> = ({
                     ? {textShadow: '0 0 0.55px currentColor, 0 0 0.55px currentColor'}
                     : undefined
                 }
-                className={`text-[16px] font-medium leading-none py-1 transition-[color,opacity,transform] duration-300 cursor-pointer hover:text-[#D94A2B] dark:hover:text-[#E85D3F] ${
+                className={`text-[16px] font-medium leading-none py-1 transition-[color,opacity,transform] duration-300 cursor-pointer hover:text-accent ${
                   isActive
                     ? 'text-[#111318] dark:text-white scale-[1.06] opacity-100'
                     : dist === 1

@@ -53,7 +53,7 @@ export const CoverArt: React.FC<CoverArtProps> = ({
         />
         <polygon
           points="34.5,22 27,33 31.5,33 29.5,42 37,31 32.5,31"
-          fill="#E85D3F"
+          fill="var(--accent)"
         />
       </svg>
     </div>

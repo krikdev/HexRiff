@@ -68,7 +68,7 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
           aria-label="睡眠定时"
           className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
             isActive
-              ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+              ? 'bg-accent/12 dark:bg-accent/18 text-accent'
               : 'bg-black/[0.04] dark:bg-white/[0.06] text-neutral-600 dark:text-neutral-300'
           }`}
         >
@@ -82,7 +82,7 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
             onClick={() => setOpen(false)}
           >
             <div
-              className="w-full max-w-lg rounded-t-2xl bg-white dark:bg-[#141720] border-t border-black/10 dark:border-white/10 p-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] shadow-2xl"
+              className="w-full max-w-lg rounded-t-2xl bg-surface border-t border-black/10 dark:border-white/10 p-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
@@ -118,7 +118,7 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
                       }}
                       className={`text-left p-3 rounded-xl border transition-colors min-h-[58px] ${
                         selected
-                          ? 'border-[#D94A2B] dark:border-[#E85D3F] bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
+                          ? 'border-accent bg-accent/8 dark:bg-accent/14'
                           : 'border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.03]'
                       }`}
                     >
@@ -126,14 +126,14 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
                         <span
                           className={`text-sm font-semibold ${
                             selected
-                              ? 'text-[#D94A2B] dark:text-[#E85D3F]'
+                              ? 'text-accent'
                               : 'text-[#111318] dark:text-white'
                           }`}
                         >
                           {opt.label}
                         </span>
                         {selected && (
-                          <Check className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                          <Check className="w-4 h-4 text-accent shrink-0" />
                         )}
                       </div>
                       <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -159,7 +159,7 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
         aria-label="睡眠定时"
         className={`h-8 px-2 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
           isActive || open
-            ? 'bg-[#D94A2B]/12 dark:bg-[#E85D3F]/18 text-[#D94A2B] dark:text-[#E85D3F]'
+            ? 'bg-accent/12 dark:bg-accent/18 text-accent'
             : 'text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
         }`}
       >
@@ -171,12 +171,12 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
         <div
           role="dialog"
           aria-label="睡眠定时设置"
-          className="absolute bottom-[calc(100%+12px)] right-0 z-50 w-56 rounded-xl bg-white dark:bg-[#141720] border border-black/10 dark:border-white/12 shadow-2xl p-2 space-y-1"
+          className="absolute bottom-[calc(100%+12px)] right-0 z-50 w-56 rounded-xl bg-surface border border-black/10 dark:border-white/12 shadow-2xl p-2 space-y-1"
         >
           <div className="px-2.5 py-1.5 text-xs font-semibold text-[#111318] dark:text-white border-b border-black/[0.06] dark:border-white/[0.06] flex items-center justify-between">
             <span>睡眠定时</span>
             {isActive && remainingSec !== null && (
-              <span className="font-mono-num text-[11px] text-[#D94A2B] dark:text-[#E85D3F]">
+              <span className="font-mono-num text-[11px] text-accent">
                 {formatCountdown(remainingSec)}
               </span>
             )}
@@ -193,7 +193,7 @@ export const SleepTimerControl: React.FC<SleepTimerControlProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
                   selected
-                    ? 'bg-[#D94A2B]/10 dark:bg-[#E85D3F]/16 text-[#D94A2B] dark:text-[#E85D3F] font-medium'
+                    ? 'bg-accent/10 dark:bg-accent/16 text-accent font-medium'
                     : 'text-neutral-700 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
                 }`}
               >

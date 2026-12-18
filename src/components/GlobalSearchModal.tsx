@@ -135,11 +135,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         aria-label="全局曲库搜索"
         onKeyDown={handleKeyDown}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#141720] border border-black/10 dark:border-white/12 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]"
+        className="w-full max-w-2xl rounded-2xl bg-surface border border-black/10 dark:border-white/12 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]"
       >
         {/* Search Input Header */}
         <div className="flex items-center gap-3 px-4 h-14 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0">
-          <Search className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+          <Search className="w-4 h-4 text-accent shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -187,7 +187,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                     className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left bg-black/[0.025] dark:bg-white/[0.03] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Folder className="w-4 h-4 text-[#D94A2B] dark:text-[#E85D3F] shrink-0" />
+                      <Folder className="w-4 h-4 text-accent shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-[#111318] dark:text-white truncate">
                           {f.name}
@@ -229,7 +229,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       onMouseEnter={() => setActiveIdx(idx)}
                       className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors ${
                         isHighlighted
-                          ? 'bg-[#D94A2B]/8 dark:bg-[#E85D3F]/14'
+                          ? 'bg-accent/8 dark:bg-accent/14'
                           : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
                       }`}
                     >
@@ -276,7 +276,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           }}
                           title="立即播放"
                           aria-label={`播放 ${track.title}`}
-                          className="w-8 h-8 rounded-md flex items-center justify-center text-[#D94A2B] dark:text-[#E85D3F] hover:bg-[#D94A2B]/12"
+                          className="w-8 h-8 rounded-md flex items-center justify-center text-accent hover:bg-accent/12"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                         </button>
