@@ -34,7 +34,7 @@
    - 删除单曲或批量曲目时，必须先把现有目录路径固化进 `LibraryIndex.folderPaths`，确保目录在曲目清空后仍可见；只有显式执行 `deleteFolders` 才移除目录节点及其子孙节点。
 4. **双引擎文件访问与回退**：
    - 调用 `showDirectoryPicker` 时必须包裹异常处理：若处于受限 iframe 或无权限环境（非用户主动取消 `AbortError`），必须自动回退触发 `<input webkitdirectory />`。
-   - 匹配音频句柄时，需同时支持带顶层目录前缀路径、去前缀路径以及 `${fileName.toLowerCase()}::${size}` 指纹兜底。
+   - 匹配音频句柄时，支持带顶层目录前缀和去前缀的相对路径。`${fileName.toLowerCase()}::${size}` 指纹只提供候选，重连时需要在已确认的目录范围内消除歧义，避免把同名、同大小的音频绑到另一目录的曲目。
 5. **防内存泄漏（ObjectURL 回收）**：
    - 切歌、重置曲库或组件卸载时，必须调用 `URL.revokeObjectURL()` 释放不再使用的音频 Blob URL；封面 URL 缓存应在曲库重置时统一 revoke。
 

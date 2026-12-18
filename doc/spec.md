@@ -1,12 +1,12 @@
 # HexRiff 技术规格说明书（Agent / 工程视角）
 
-本文档以工程实现与系统契约视角描述 **HexRiff v1.0.0** 的架构、模块职责、数据结构、核心算法与不可违背的行为不变量，便于任何开发者或 AI Agent 快速准确地理解与迭代代码。
+本文档描述 HexRiff 的运行形态、模块职责、数据结构与行为契约。
 
 ---
 
 ## 1. 技术栈与运行形态
 
-- **运行时**：纯前端单页应用（SPA）+ 轻量离线 PWA，零后端 API；同时附带可选 **Tauri v2 macOS 原生桌面壳（`src-tauri/`）**，与网页版 100% 共用同一套 Vite 前端代码。
+- **运行时**：Web/PWA 和 Tauri v2 macOS、iOS App 共用 Vite 前端，均无后端 API。Web/PWA 使用浏览器文件接口，iOS App 可通过原生桥接扫描文档目录。
 - **框架与工具链**：
   - React `19` + TypeScript + Vite `8`
   - Tailwind CSS `v4`（`@tailwindcss/vite`，入口 `src/index.css` 使用 `@import "tailwindcss";`）
@@ -17,7 +17,8 @@
   - File System Access API（`showDirectoryPicker`、`FileSystemDirectoryHandle`、`isSameEntry`、`resolve`）+ `<input type="file" webkitdirectory multiple />` 无缝降级
   - IndexedDB（曲库索引、目录句柄映射、用户偏好与断点位置）
   - HTML5 `<audio>` + Web Audio API（6 段 `BiquadFilterNode` + 立体声 `ConvolverNode` + `DynamicsCompressorNode` + `AnalyserNode`）+ Media Session API
-  - Document PiP / Canvas Video PiP（Web 跨应用置顶歌词） & Tauri v2 `WebviewWindowBuilder` 透明穿透窗（macOS 原生桌面歌词）
+  - Document PiP / Canvas Video PiP（Web 跨应用置顶歌词）、Tauri v2 `WebviewWindowBuilder` 透明穿透窗（macOS 原生桌面歌词）
+  - iOS 文档目录扫描（`scan_ios_documents_library`）、本地歌词读取（`read_local_lyric_bytes`）和 `asset://` 音频地址（`src/utils/tauriBridge.ts`）
 
 ---
 
@@ -28,7 +29,6 @@
 ├── index.html                        # HTML 入口、PWA/iOS meta、favicon、字体加载
 ├── metadata.json                     # 平台元信息（name: "HexRiff"）
 ├── vite.config.ts                    # Vite + Tailwind v4 + 轻量 VitePWA + closeBundle 清理
-├── .github/workflows/deploy.yml      # GitHub Pages 自动构建发布工作流
 ├── public/                           # 品牌图标与演示封面（已压缩；排除 aistudio 聊天截图）
 ├── src/
 │   ├── main.tsx                      # React 挂载入口
@@ -42,6 +42,7 @@
 │   │   └── usePWAInstall.ts          # PWA 安装提示与在线状态监测
 │   ├── components/
 │   │   ├── BrandIcon.tsx             # HexRiff 品牌图标组件（带内联 SVG 兜底）
+│   │   ├── ColorThemePicker.tsx      # 主题色选择器
 │   │   ├── CoverArt.tsx              # 封面展示组件（无封面时显示工业六边形黑胶占位）
 │   │   ├── PlaylistCover.tsx         # 歌单 2×2 四宫格拼接封面组件
 │   │   ├── AudioSpectrum.tsx         # 基于 AnalyserNode 的极简炽橙色实时频谱 Canvas（bar / sheet 变体）
@@ -66,20 +67,22 @@
 │       ├── audioEffects.ts           # Web Audio 6 段 EQ + 立体声混响 + 压缩器 + AnalyserNode 引擎
 │       ├── audioMetadata.ts          # 纯前端 ID3v2 / FLAC / M4A 标签、封面与内嵌歌词解析
 │       ├── coverColor.ts             # 离屏 16×16 Canvas 封面主色调提取与缓存（环境微光）
+│       ├── colorThemes.ts            # 主题色选项、DOM 属性与本地偏好
 │       ├── lrcParser.ts              # LRC 解析（UTF-8/GBK 自动解码、双语合并、二分查找）
 │       ├── librarySerializer.ts      # XML / JSON 曲库序列化（含 <FolderPaths> 与 lyricOffset）与旧版兼容
 │       ├── localStore.ts             # IndexedDB 封装（library / handles / prefs）
 │       ├── tauriBridge.ts            # 零开销 Tauri v2 invoke 桥与跨窗口歌词状态同步
 │       └── demoLibrary.ts            # 内置可播放 WAV 合成演示曲库与演示歌词（适配 BASE_URL）
-├── src-tauri/                        # macOS 原生桌面端 Tauri v2 工程
+├── src-tauri/                        # macOS 与 iOS Tauri v2 工程
 │   ├── Cargo.toml                    # Rust 依赖（tauri v2 macos-private-api、walkdir、serde）
 │   ├── build.rs                      # Tauri build 脚本
 │   ├── tauri.conf.json               # 应用窗口配置、Bundle 与 macOSPrivateApi 开启
-│   ├── capabilities/default.json     # 主窗与 desktop-lyrics 窗拖拽/穿透权限
+│   ├── capabilities/                # 通用权限与桌面专属窗口权限
 │   └── src/
 │       ├── main.rs                   # 可执行入口
-│       └── lib.rs                    # 原生命令：toggle_desktop_lyrics / set_lyrics_click_through / scan_local_directory
-└── doc/                              # 产品需求、技术规格、macOS 打包指南、工程规范与路线图文档
+│       └── lib.rs                    # 原生桌面歌词、文件扫描与歌词读取
+├── scripts/ios-setup.mjs             # iOS 工程生成与配置
+└── doc/                              # 产品需求、技术规格、平台构建指南与工程规范
 ```
 
 ---
@@ -90,7 +93,7 @@
 
 - `LibraryIndex` 包含 `folderPaths?: string[]`（显式空目录保留集合）、`excludedPaths: string[]`、`tracks: TrackMeta[]`、`playlists: Playlist[]`。
 - `TrackMeta` 新增可选字段 `lyricOffsetSec?: number`（单曲级歌词时间轴偏移秒数），同步保存至 IndexedDB、JSON 与 XML（`<Track lyricOffset="...">`）。
-- **路径主键契约**：`TrackMeta.id` 与 `TrackMeta.relativePath` 均为规范化相对路径（顶级目录名为第一段前缀）；运行时通过 `runtimeAudioRef` 与 `runtimeByFingerprintRef`（`${fileName.toLowerCase()}::${size}`）提供精准匹配与重连兜底。
+- **路径主键契约**：`TrackMeta.id` 与 `TrackMeta.relativePath` 均为规范化相对路径，以曲库中的根目录键为第一段（同名异径的根会分配不同的键）。`runtimeAudioRef` 保存按路径绑定的运行时音源，`runtimeByFingerprintRef` 提供指纹匹配候选。重连约束见 [架构与状态管理规范](rules/architecture-and-state.md#3-目录曲目与句柄生命周期规则)。
 
 ### 3.2 本地存储键（兼容性红线）
 
@@ -102,6 +105,7 @@
   - `folio_left_width`（`190..480`，默认 `264`）
   - `folio_right_width`（`240..580`，默认 `340`）
   - `hexriff_subfolder_view`（`'list' | 'grid'`）
+  - `hexriff_color_theme`（主题色 ID，与深浅模式相互独立）
   - `hexriff_native_lyrics_state`（Tauri 主窗与独立桌面歌词窗跨窗口实时同步）
 - **兼容性红线**：严禁在无自动迁移逻辑的情况下修改 `folio_local_music_db` 或 `folio_left_width`/`folio_right_width` 键名。
 
@@ -140,8 +144,8 @@
 ## 5. 构建、校验与打包命令
 
 - **安装依赖**：`npm install`
-- **本地开发（Web/PWA）**：`npm run dev`（默认端口 `3000`；端口冲突可用 `npx vite --port 5173`）
+- **本地开发（Web/PWA）**：`npm run dev`（默认端口 `3100`）
 - **类型检查**：`npm run lint`（`tsc --noEmit`）
 - **生产构建（Web/PWA）**：`npm run build`（产物位于 `dist/`）
-- **macOS 原生开发（需已安装 Rust + Xcode CLT）**：`npm run tauri:dev`
-- **macOS 原生打包 `.app` / `.dmg`**：`npm run tauri:build`
+- **构建预览和部署（Web/PWA）**：Test 使用 `npm run web:test`（`3101`），UAT 使用 `npm run web:uat`（`3102`），Prod 在自有服务器使用 `3103`。详见 [环境与数据](rules/environment-and-release.md#1-环境与数据)。
+- **原生端**：开发端口为 `1420`。环境、调试和打包命令见 [macOS 指南](macos-desktop-app.md)和 [iOS 指南](ios-native-app.md)。

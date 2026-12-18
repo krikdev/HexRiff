@@ -135,7 +135,7 @@ export default defineConfig(() => {
     },
     server: {
       host: process.env.TAURI_DEV_HOST || '0.0.0.0',
-      port: 3000,
+      port: 3100,
       strictPort: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
@@ -147,6 +147,10 @@ export default defineConfig(() => {
           : true,
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+    preview: {
+      port: 3102,
+      strictPort: true,
     },
   };
 });

@@ -67,27 +67,26 @@
 
 ## 三端构建与部署命令总览
 
-拉取代码或升级依赖后，请先执行一次 `npm install`（通用命令：`npm run lint` 类型检查、`npm run clean` 清理 `dist/`）：
+使用 Node.js 22。首次安装或依赖变更后执行 `npm install`。本地运行无需 Gemini API Key 或 `APP_URL`。
 
 | 端类型 | 调试端口 | 初始化 | 本地调试 | 生产构建 / 打包 | 产物与部署方式 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Web / PWA** | `3000` | — | `npm run web:dev`<br/>*(同 `npm run dev`)* | `npm run web:build`<br/>*(同 `npm run build`)* | 产物在 `dist/`，本地预览 `npm run web:preview`，推送即可静态托管 |
+| **Web / PWA** | `3100` | — | `npm run web:dev`<br/>*(同 `npm run dev`)* | `npm run web:build`<br/>*(同 `npm run build`)* | 产物在 `dist/`，通过独立脚本部署到自有服务器 |
 | **macOS App** | `1420` | — | `npm run mac:dev`<br/>*(同 `tauri:dev`)* | `npm run mac:build`<br/>*(同 `tauri:build`)* | 产物在 `src-tauri/target/release/bundle/`（`.app` / `.dmg`） |
 | **iOS App** | `1420` | `npm run ios:init`<br/>*(同 `tauri:ios:init`)* | `npm run ios:dev`<br/>*(同 `tauri:ios:dev`)* | `npm run ios:build`<br/>*(同 `tauri:ios:build`)* | 产物在 `src-tauri/gen/apple/build/arm64/`（`.ipa`），支持真机调试 / TestFlight |
 
-> 说明：Web 端开发默认使用 `3000` 端口（冲突可运行 `npx vite --port 5173`）；macOS 与 iOS 原生调试已统一隔离至 `1420` 端口（HMR `1421`），不会与本机 `3000` 端口服务冲突。原有 `dev` / `build` / `preview` / `tauri:*` 命令均保留兼容。
+Web/PWA 的环境端口分别为 Dev `3100`、Test `3101`、UAT `3102`、Prod `3103`。本机 `3000` 留给 Gitea。macOS 与 iOS Tauri 原生调试使用 `1420`，设备热更新使用 `1421`。
 
 ---
 
 ### 1. Web / PWA 静态部署
 
-HexRiff 为纯静态前端应用，无需后端服务器，执行 `npm run web:build` 后产物位于 `dist/`：
+HexRiff 的 Web/PWA 由自有服务器提供静态托管。发布时从选定的提交构建，预览确认后，由维护者通过独立脚本部署 `dist/` 内容。
 
-| 平台 | 构建命令 | 输出目录 | 说明 |
-| :--- | :--- | :--- | :--- |
-| **GitHub Pages** | `npm run build` | `dist` | 仓库内置 `.github/workflows/deploy.yml`，推送 `main` 分支自动构建发布（自动适配 `/HexRiff/` 子路径）。 |
-| **腾讯云 EdgeOne Pages** | `npm run build`（或 `bun run build`） | `dist` | 框架预设选 `Vite`，根目录 `./`，安装命令 `npm install`，无需配置环境变量。 |
-| **Cloudflare Pages / Vercel / Netlify** | `npm run build` | `dist` | 根目录 `./`，输出目录 `dist`，开箱即用。 |
+- 部署到站点根路径时，执行 `npm run web:build`。
+- 部署到子路径时，构建时传入实际访问路径。例如，部署到 `/hexriff/` 时执行 `VITE_BASE_PATH=/hexriff/ npm run web:build`。
+
+构建后，Test 使用 `npm run web:test`（`3101`），UAT 使用 `npm run web:uat`（`3102`）。`npm run web:preview` 和 `npm run preview` 同样使用 `3102`。Prod 的 `3103` 由自有服务器的静态服务监听，发布由维护者单独触发。详见 [环境、版本与发布管理](doc/rules/environment-and-release.md#1-环境与数据)。
 
 ---
 
@@ -152,6 +151,7 @@ npm run ios:build -- --export-method app-store-connect  # 打包上传 TestFligh
   - [架构与状态管理规范](doc/rules/architecture-and-state.md)
   - [UI 设计与交互契约规范](doc/rules/ui-and-interaction.md)
   - [编码规范与开发工作流](doc/rules/coding-and-workflow.md)
+  - [环境、版本与发布管理](doc/rules/environment-and-release.md)
 - [AI Agent 通用开发指南](AGENTS.md)
 - [版本变更日志](CHANGELOG.md)
 - [遗留任务、优化路线与风险](doc/todo.md)
