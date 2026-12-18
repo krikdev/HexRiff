@@ -35,14 +35,14 @@ HexRiff 已内置完整的 **Tauri v2** 原生桌面端工程（`src-tauri/`）�
 
 ## 开发调试与打包 `.dmg`
 
-### 1. 启动原生桌面开发模式（热重载）
+### 1. 启动原生桌面开发模式（热重载，使用独立 `1420` 端口）
 ```bash
-npm run tauri:dev
+npm run mac:dev      # 等效于 npm run tauri:dev
 ```
 
 ### 2. 编译 macOS 原生 `.app` 与 `.dmg` 安装包
 ```bash
-npm run tauri:build
+npm run mac:build    # 等效于 npm run tauri:build
 ```
 
 编译完成后，安装包位于：

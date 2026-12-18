@@ -52,7 +52,7 @@ npm install
 执行以下脚本，自动完成 `tauri ios init` 并向生成的 `Info.plist` 注入后台音频与「文件」App 共享权限（可安全重复执行）：
 
 ```bash
-npm run tauri:ios:init
+npm run ios:init   # 等效于 npm run tauri:ios:init
 ```
 
 脚本会自动生成 `src-tauri/gen/apple/` Xcode 工程，并确保 `Info.plist` 包含：
@@ -69,7 +69,7 @@ npm run tauri:ios:init
 ### 方式 A：在 iOS 模拟器运行（无需 Apple 开发者账号）
 
 ```bash
-npm run tauri:ios:dev
+npm run ios:dev    # 等效于 npm run tauri:ios:dev
 ```
 
 在终端列表中选择一个 iPhone / iPad 模拟器即可热重载运行调试。
@@ -96,10 +96,10 @@ npm run tauri:ios:dev -- --open   # 或直接 npm run tauri:ios:dev 后选择真
 
 ```bash
 # 构建供真机调试 / Ad-Hoc 安装的 .ipa
-npm run tauri:ios:build -- --export-method debugging
+npm run ios:build -- --export-method debugging
 
 # 或构建用于上传 TestFlight / App Store Connect 的包
-npm run tauri:ios:build -- --export-method app-store-connect
+npm run ios:build -- --export-method app-store-connect
 ```
 
 产物位于 `src-tauri/gen/apple/build/arm64/` 目录。

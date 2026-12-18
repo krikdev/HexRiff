@@ -138,8 +138,8 @@ function main() {
   }
 
   console.log('\n🎉 HexRiff iOS 原生工程已就绪！接下来你可以：');
-  console.log('  • 模拟器 / 真机热重载调试：npm run tauri:ios:dev');
-  console.log('  • 打包 iOS .ipa 安装包：   npm run tauri:ios:build');
+  console.log('  • 模拟器 / 真机热重载调试：npm run ios:dev');
+  console.log('  • 打包 iOS .ipa 安装包：   npm run ios:build');
   console.log('  • 打开 Xcode 配置签名团队：open src-tauri/gen/apple/*.xcodeproj');
   console.log('\n💡 提示：安装到 iPhone 后，把音乐文件夹放入「文件 App → 我的 iPhone → HexRiff」，');
   console.log('   在 App 内点击「扫描 HexRiff 曲库目录」即可免重复授权离线播放。\n');

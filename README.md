@@ -64,100 +64,72 @@
 
 ---
 
-## 本地安装与开发
+## 三端构建与部署命令总览
 
-### 1. 安装依赖（升级或拉取新代码后请务必先执行）
+拉取代码或升级依赖后，请先执行一次 `npm install`（通用命令：`npm run lint` 类型检查、`npm run clean` 清理 `dist/`）：
 
-```bash
-npm install
-# 或使用 bun：bun install
-```
+| 端类型 | 调试端口 | 初始化 | 本地调试 | 生产构建 / 打包 | 产物与部署方式 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Web / PWA** | `3000` | — | `npm run web:dev`<br/>*(同 `npm run dev`)* | `npm run web:build`<br/>*(同 `npm run build`)* | 产物在 `dist/`，本地预览 `npm run web:preview`，推送即可静态托管 |
+| **macOS App** | `1420` | — | `npm run mac:dev`<br/>*(同 `tauri:dev`)* | `npm run mac:build`<br/>*(同 `tauri:build`)* | 产物在 `src-tauri/target/release/bundle/`（`.app` / `.dmg`） |
+| **iOS App** | `1420` | `npm run ios:init`<br/>*(同 `tauri:ios:init`)* | `npm run ios:dev`<br/>*(同 `tauri:ios:dev`)* | `npm run ios:build`<br/>*(同 `tauri:ios:build`)* | 产物在 `src-tauri/gen/apple/build/arm64/`（`.ipa`），支持真机调试 / TestFlight |
 
-### 2. 本地开发
-
-```bash
-npm run dev
-```
-
-默认监听 `http://localhost:3000`。如 `3000` 端口已被占用，可指定其他端口：
-
-```bash
-npx vite --port 5173
-```
-
-### 3. 类型检查与生产构建
-
-```bash
-npm run lint   # TypeScript 静态类型检查（tsc --noEmit）
-npm run build  # 生产构建并生成轻量 PWA 离线包
-npm run preview
-```
+> 说明：Web 端开发默认使用 `3000` 端口（冲突可运行 `npx vite --port 5173`）；macOS 与 iOS 原生调试已统一隔离至 `1420` 端口（HMR `1421`），不会与本机 `3000` 端口服务冲突。原有 `dev` / `build` / `preview` / `tauri:*` 命令均保留兼容。
 
 ---
 
-## 静态托管与云端部署（Web / PWA）
+### 1. Web / PWA 静态部署
 
-HexRiff 为纯静态前端应用，无需后端服务器，构建产物输出在 `dist/` 目录，可直接部署到任意静态托管平台：
+HexRiff 为纯静态前端应用，无需后端服务器，执行 `npm run web:build` 后产物位于 `dist/`：
 
 | 平台 | 构建命令 | 输出目录 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **GitHub Pages** | `npm run build` | `dist` | 仓库内置 `.github/workflows/deploy.yml`，推送 `main` 分支自动构建发布（已自动适配 `/HexRiff/` 子路径）。 |
-| **腾讯云 EdgeOne Pages** | `npm run build`（或 `bun run build`） | `dist` | 框架预设选 `Vite`，根目录 `./`，安装命令 `npm install`（或 `bun install`），无需配置环境变量。 |
+| **GitHub Pages** | `npm run build` | `dist` | 仓库内置 `.github/workflows/deploy.yml`，推送 `main` 分支自动构建发布（自动适配 `/HexRiff/` 子路径）。 |
+| **腾讯云 EdgeOne Pages** | `npm run build`（或 `bun run build`） | `dist` | 框架预设选 `Vite`，根目录 `./`，安装命令 `npm install`，无需配置环境变量。 |
 | **Cloudflare Pages / Vercel / Netlify** | `npm run build` | `dist` | 根目录 `./`，输出目录 `dist`，开箱即用。 |
 
 ---
 
-## macOS 原生桌面版打包（Tauri v2）
+### 2. macOS 原生桌面版（`.app` / `.dmg`）
 
-如需将 HexRiff 打包为原生 macOS `.app` / `.dmg`（支持原生透明无边框鼠标穿透桌面歌词）：
-
-### 1. 安装 macOS 编译前置工具（仅首次）
+仅首次需安装前置工具：
 
 ```bash
-# 安装 Xcode Command Line Tools
 xcode-select --install
-
-# 安装 Rust 工具链并加载到当前终端
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
 ```
 
-### 2. 开发调试与打包 `.dmg`
+调试与打包：
 
 ```bash
-npm install
-npm run tauri:dev    # 启动原生桌面热重载调试
-npm run tauri:build  # 编译生成 .app 与 .dmg 安装包
+npm run mac:dev    # 热重载启动 macOS 原生窗口（监听 1420 端口）
+npm run mac:build  # 编译生成 .app 与 .dmg 安装包
 ```
 
-打包产物位于 `src-tauri/target/release/bundle/dmg/`，详细说明请参阅 [macOS 原生桌面版构建指南](doc/macos-desktop-app.md)。
+安装包位于 `src-tauri/target/release/bundle/dmg/`，直接拖入「应用程序」使用。详细说明见 [macOS 原生桌面版构建指南](doc/macos-desktop-app.md)。
 
 ---
 
-## iOS 原生 App 打包（Tauri v2 · iPhone & iPad）
+### 3. iOS 原生 App（iPhone / iPad `.ipa`）
 
-如需编译真正的 iOS 原生 App（支持「文件」App 目录持久化免重复授权、后台锁屏播放、灵动岛安全区适配）：
-
-### 1. 安装 iOS 编译前置工具（仅首次，需 macOS + 完整版 Xcode）
+仅首次需在 macOS 上安装完整版 **Xcode**（App Store）及 Rust iOS 目标：
 
 ```bash
-# 切换到完整版 Xcode（需从 App Store 安装 Xcode）
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-
-# 添加 Rust iOS 编译目标
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 ```
 
-### 2. 一键初始化权限、调试与构建 `.ipa`
+初始化、调试与打包：
 
 ```bash
-npm install
-npm run tauri:ios:init   # 生成 Xcode 工程并自动注入后台播放与「文件」App 共享权限
-npm run tauri:ios:dev    # 在 iOS 模拟器或真机上热重载调试
-npm run tauri:ios:build  # 打包生成 iOS .ipa 安装包
+npm run ios:init   # 生成 Xcode 工程并自动注入后台播放与「文件」App 共享权限
+npm run ios:dev    # 在 iOS 模拟器或真机上热重载调试（监听 1420 端口）
+npm run ios:build -- --export-method debugging          # 打包真机调试 / Ad-Hoc .ipa
+npm run ios:build -- --export-method app-store-connect  # 打包上传 TestFlight / App Store
 ```
 
-安装到 iPhone 后，通过 Finder 或系统「文件」App 将音乐文件夹放入 **「我的 iPhone → HexRiff」**，在 App 内一键扫描即可离线播放，详细步骤请参阅 [iOS 原生 App 构建与使用指南](doc/ios-native-app.md)。
+安装到 iPhone 后，通过 Finder 或系统「文件」App 将音乐文件夹放入 **「我的 iPhone → HexRiff」** 即可一键扫描离线播放。详细说明见 [iOS 原生 App 构建与使用指南](doc/ios-native-app.md)。
 
 ---
 
@@ -165,7 +137,7 @@ npm run tauri:ios:build  # 打包生成 iOS .ipa 安装包
 
 1. 将本地音乐目录通过 iCloud Drive、Syncthing、局域网或数据线同步到 macOS 与 iPhone。
 2. 在 macOS 端导入目录、配置排除项、整理歌单与歌词时间偏移后，前往「**曲库索引与双端同步**」导出 `hexriff-library-YYYY-MM-DD.xml`（或 `.json`）放入同一同步目录。
-3. 在 iPhone Safari 打开 HexRiff（建议点击「分享 -> 添加到主屏幕」安装为 PWA），导入该索引文件，再点击「关联本地音频」选择已同步的音乐目录，系统将按相对路径与文件指纹自动完成绑定即可播放。
+3. 在 iPhone 端（推荐使用 **iOS 原生 App**，将音乐放入「文件 App → 我的 iPhone → HexRiff」；或通过 Safari 添加为 PWA），导入该索引文件后点击「扫描并关联 iOS 曲库目录 / 关联本地音频」，系统将按相对路径与文件指纹自动完成绑定即可播放。
 
 ---
 
